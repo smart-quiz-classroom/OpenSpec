@@ -8,8 +8,11 @@ Smart Quiz Classroom - OpenSpec Development
 
 第一個 change：`build-classroom-quiz-mvp`。這是基本系統的開發版本，後續排行榜及學習分析另開 change。真實 Google Sheets 的匯入、兩組逐題作答、結果及原填空寫回已通過一次人工驗收，另通過不同題數與欄列位置的真實整合測試，目前任務勾選數為 42／44。9.4 的正式 Demo 排演與 9.5 的最終交付彙整，依使用者確認留待後續功能 changes 整合穩定後進行；目前可繼續規劃及實作後續 changes，change 尚未歸檔。
 
-MVP 位於 `feat/classroom-quiz-mvp` 分支，見[草稿 PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)；目前尚未合併至 `main`。
+`main` 作為目前 MVP、測試回饋與開發交接的基礎，開發歷程見 [PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)。接手組員從更新後的 `main` 建立功能分支，負責後續新 change。
 
+**目前僅支援單題，尚未支援題組；題組仍需另開 change 開發。** 匯入題組時的明確拒絕是現有限制，不代表已支援題組提交。
+
+- [開發交接與尚未支援功能](docs/開發交接.zh-TW.md)
 - [整體共同需求](docs/專案整體共同需求.zh-TW.md)
 - [MVP 提案](openspec/changes/build-classroom-quiz-mvp/proposal.md)／[設計](openspec/changes/build-classroom-quiz-mvp/design.md)／[任務進度](openspec/changes/build-classroom-quiz-mvp/tasks.md)
 - [Google 設定與學習單格式](docs/Google設定與學習單.zh-TW.md)

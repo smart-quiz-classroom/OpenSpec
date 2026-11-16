@@ -110,8 +110,8 @@ openspec validate build-classroom-quiz-mvp --strict
 
 ## 本機交付與遠端狀態
 
-目前任務勾選數為 42／44（Google 連線讀取 3.2、真實完整流程 9.1 及變動版型 9.2 已完成）；這是目前 change 的追蹤數，整個專題的後續功能仍依共同需求與新 changes 推進。原始碼在 `feat/classroom-quiz-mvp` 分支，本地提交保留遠端初始 README 的歷史。遠端已設為 `https://github.com/smart-quiz-classroom/OpenSpec.git`。
+目前任務勾選數為 42／44（Google 連線讀取 3.2、真實完整流程 9.1 及變動版型 9.2 已完成）；這是目前 change 的追蹤數，整個專題的後續功能仍依共同需求與新 changes 推進。MVP 開發分支為 `feat/classroom-quiz-mvp`，透過 PR #1 整合至 `main` 作為組員交接基礎，保留原遠端初始 README 的歷史。遠端為 `https://github.com/smart-quiz-classroom/OpenSpec.git`。
 
 2026-11-16 首次嘗試推送時，GitHub 回覆 403，當時先保留本機。使用者同日恢復上傳工作後，已確認認證具有 Write 權限，成功推送 `feat/classroom-quiz-mvp` 並建立[草稿 PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)。
 
-目前 MVP 已上傳至該分支；`main` 保留原初始提交，尚未合併。後續更新可正常 push 同一分支，不使用 force push。PR 保持草稿；完整 Demo 及交付資料補齊前，change 持續進行中。
+2026-11-17 使用者授權將目前 MVP、測試回饋與交接資料整合至 `main`，供組員接手新 change。後續功能從更新後的 `main` 開新分支與 PR；完整 Demo 及交付資料仍依排程保留未完成，OpenSpec change 不因程式合併而自動歸檔。題組尚未支援，已在 [開發交接](開發交接.zh-TW.md) 明列為待開發能力。
