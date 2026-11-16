@@ -65,3 +65,11 @@ openspec validate build-classroom-quiz-mvp --strict
 - 9.5：AI 對話原文／實際成員分工及協作 PR 的最終交付核對，依實際完成才勾選。
 
 本版可作為分享給組員試用的 MVP 基礎；真實整合及人工驗收補齊前，change 保持進行中，不提前同步為全部完成或歸檔。
+
+## 本機交付與遠端狀態
+
+目前任務進度為 39／44；原始碼在 `feat/classroom-quiz-mvp` 分支，本地提交保留遠端初始 README 的歷史。遠端已設為 `https://github.com/smart-quiz-classroom/OpenSpec.git`。
+
+2026-11-16 嘗試推送時，GitHub 回覆 403、未授予寫入權限；使用者選擇先保留本機、稍後再處理上傳。因此目前沒有成功的遠端 MVP 分支或 PR，不宣稱已上傳。
+
+待本機 Git 認證取得該 repository 的 Write 權限，且使用者恢復上傳工作後，可在本地分支執行 `git push -u origin feat/classroom-quiz-mvp`。不需重建第一個 change，也不使用 force push。
