@@ -6,7 +6,7 @@ Smart Quiz Classroom - OpenSpec Development
 
 ## 目前版本
 
-第一個 change：`build-classroom-quiz-mvp`。這是基本系統的開發版本，後續排行榜及學習分析另開 change。Google 介面已實作；真實 Sheets 驗收需要操作者準備憑證及有寫入權的測試副本，完成前不視為整個 change 驗收通過。
+第一個 change：`build-classroom-quiz-mvp`。這是基本系統的開發版本，後續排行榜及學習分析另開 change。真實 Google Sheets 的匯入、兩組逐題作答、結果及原填空寫回已通過一次人工驗收，目前進度 41／44；變動版型整合、五分鐘 Demo 排演及最終交付資料仍待完成，change 尚未歸檔。
 
 MVP 位於 `feat/classroom-quiz-mvp` 分支，見[草稿 PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)；目前尚未合併至 `main`。
 
