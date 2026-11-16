@@ -51,6 +51,7 @@ MVP 位於 `feat/classroom-quiz-mvp` 分支，見[草稿 PR #1](https://github.c
 - SQLite 本地資料庫及 `.local` 本機檔案不提交。備份 migration 前的資料庫時請先停止服務；Google 寫回不會因本機資料庫還原而撤銷。
 - `dev.cmd` 限本機單程序並關閉自動重載。業務寫入以同一程序互斥與短交易排序；不適用多 worker、公網部署或高併發。
 - `.env.example` 僅列變數名稱；應用程式讀取程序環境變數，**不會自動載入 `.env`**。本機 Django secret 首次啟動產生於忽略的 `.local`，亦可用 `DJANGO_SECRET_KEY` 指定。
+- `dev.cmd` 可從忽略的 `.local/google-credentials-path.txt` 載入一行本機憑證路徑，現有 `GOOGLE_APPLICATION_CREDENTIALS` 環境變數優先；不要將金鑰 JSON 放入此檔。
 - 不需 Node.js 執行網頁；OpenSpec CLI 本身的工具環境與 Django 程式分開。
 
 ## 自動驗證

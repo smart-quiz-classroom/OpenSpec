@@ -2,7 +2,7 @@
 
 ## 真實整合前置
 
-目前使用本機服務帳號方案；教師的系統登入帳號與 Google 身分不同。使用者尚未準備服務帳號及測試 Sheets，因此本機 fixture／mock 的結果不能列為真實 Google 整合通過。
+目前使用本機服務帳號方案；教師的系統登入帳號與 Google 身分不同。已用使用者準備的服務帳號實際讀取原生 Google 試算表，連線與讀取權限驗證通過；完整單題匯入及寫回仍待驗收，fixture／mock 不能取代這部分。
 
 1. 在自己可管理的 Google Cloud 專案啟用 Google Sheets API，建立服務帳號。
 2. 下載服務帳號憑證至 **repository 以外** 的私人位置，不放進文件、Git、聊天或影片。
@@ -16,6 +16,8 @@ $env:GOOGLE_APPLICATION_CREDENTIALS = 'D:\private\quiz-service-account.json'
 
 路徑只是示意，須換成實際私人檔案位置。應用程式使用 Sheets scope，且實際存取受服務帳號分享權限限制；不使用網域全域委派。Google 讀寫錯誤只顯示受控訊息，不回傳原始憑證或 API 請求。
 
+本機也可在忽略的 `.local/google-credentials-path.txt` 保存憑證的完整檔案路徑（一行 UTF-8 文字，不是金鑰內容）。`dev.cmd` 會在沒有預先設定環境變數時載入該路徑；此檔案及實際憑證均不可提交。環境變數仍優先，沒有設定本機路徑的其他成員不受影響。
+
 5. 從 Google Sheets URL 的 `/d/<ID>/` 取得試算表 ID；分頁 `gid` 為 URL 中 `gid=` 後的整數。準備頁填入連結／ID 與 gid，按預覽。
 6. 確認題數、題號及目標作答格，再確認匯入。以一場短活動驗證原填空寫回及非目標內容／格式未變。
 
@@ -23,6 +25,7 @@ $env:GOOGLE_APPLICATION_CREDENTIALS = 'D:\private\quiz-service-account.json'
 
 ## 支援格式
 
+- 來源必須是原生 Google 試算表。若仍為上傳的 Excel／Office 檔，即使能在瀏覽器編輯，Sheets API 仍可能回覆 `FAILED_PRECONDITION`。請用「檔案 → 儲存為 Google 試算表」建立原生副本，再核對副本的服務帳號分享權限，改用新連結及 gid。
 - 目前支援單題簡答，分頁有唯一「題號」標頭與「作答」標頭；「題目」欄可供結構判定，學生端只須看到題號。
 - 標頭列、題目列及作答欄可移動，題數不固定。題號需非空白且唯一；同題作答格位於該題同列。
 - 支援單列內合併的題目／作答格；作答區域對應合併起始格。跨題合併的作答格、公式目標、重複題號及題組延續列需先修正。

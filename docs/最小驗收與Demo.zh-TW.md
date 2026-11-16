@@ -16,10 +16,17 @@
 | 桌面與手機畫面 | 已由代理檢視截圖 | 1440px 桌面與 390px 手機登入，手機沒有橫向頁面溢出；沒有 JavaScript 錯誤 |
 | 正常程序重啟 | 已驗證 | 重啟測試服務後重新登入，六題結果、原始答案與順位仍一致 |
 | Google 寫回邏輯 | mock 測試通過 | RAW、最快答錯、並列、來源變更、未知結果與重試，不代表雲端已驗收 |
-| 真實 Google Sheets | **未驗收** | 使用者回覆尚未準備服務帳號及測試學習單 |
+| 真實 Google Sheets 連線（3.2） | **讀取通過** | 原生試算表的分頁識別、題號及合併資訊均能讀取；Django 實際預覽也連線成功 |
+| 真實 Google Sheets 完整流程 | **尚未驗收** | 本次提供題組版，系統依規格明確拒絕；待單題版匯入、作答與寫回 |
 | 課程要求的成員人工驗收 | **仍需成員操作** | 代理的自動瀏覽器及截圖檢視不能冒充組員已人工驗收 |
 
 瀏覽器自動化使用獨立 `.local/browser-test.sqlite3`，沒有改掉日常示範資料庫的準備狀態。截圖與 browser-report.json 留在本機 `.local/qa/`，不納入 Git。測試答案為刻意設定的驗收字串，不是從課程題意猜出的正式答案。
+
+### 真實 Google 讀取紀錄
+
+操作者準備服務帳號、憑證及分享後，最初連結因仍為 Office 檔而無法使用 Sheets API；轉成原生 Google 試算表後成功讀取。分頁名稱為「學習單」、gid 為 `1404737711`；四個主題號分別位於 `B5`、`B8`、`B11`、`B13`，其中 `B5:B6` 與 `B8:B9` 為跨列合併主題號，確認來源屬題組版，不能將四個主題號當成四個單題。
+
+使用本機 `dev.cmd` 啟動的 Django，教師登入後實際送出匯入預覽，收到預期的「偵測到合併主題號；MVP 尚未支援題組同時提交」訊息（HTTP 400），證明服務已載入憑證並讀取雲端來源，且沒有靜默丟失子題。此次只讀取，沒有確認匯入或寫入遠端儲存格。私人來源快照及憑證路徑保留於忽略的 `.local/`，實際金鑰置於 repository 外。單題版及完整寫回仍待驗證。
 
 ## 可重跑的自動檢查
 
@@ -59,7 +66,6 @@ openspec validate build-classroom-quiz-mvp --strict
 
 ## 尚待完成的第一個 change 項目
 
-- 3.2：Google 文件已寫，但尚無真實憑證與來源可驗證讀取。
 - 9.1、9.2：真實 Sheets 原版與變動版的完整 round-trip 及人工驗收。
 - 9.4：帶真實 Sheets 寫回的完整計時排演。
 - 9.5：AI 對話原文／實際成員分工及協作 PR 的最終交付核對，依實際完成才勾選。
@@ -68,8 +74,8 @@ openspec validate build-classroom-quiz-mvp --strict
 
 ## 本機交付與遠端狀態
 
-目前任務進度為 39／44；原始碼在 `feat/classroom-quiz-mvp` 分支，本地提交保留遠端初始 README 的歷史。遠端已設為 `https://github.com/smart-quiz-classroom/OpenSpec.git`。
+目前任務進度為 40／44（Google 連線讀取 3.2 已完成）；原始碼在 `feat/classroom-quiz-mvp` 分支，本地提交保留遠端初始 README 的歷史。遠端已設為 `https://github.com/smart-quiz-classroom/OpenSpec.git`。
 
 2026-11-16 首次嘗試推送時，GitHub 回覆 403，當時先保留本機。使用者同日恢復上傳工作後，已確認認證具有 Write 權限，成功推送 `feat/classroom-quiz-mvp` 並建立[草稿 PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)。
 
-目前 MVP 已上傳至該分支；`main` 保留原初始提交，尚未合併。後續更新可正常 push 同一分支，不使用 force push。PR 明列 39／44 進度及尚待真實 Google、成員人工驗收與完整 Demo 的項目，補齊前保持草稿與 change 進行中。
+目前 MVP 已上傳至該分支；`main` 保留原初始提交，尚未合併。後續更新可正常 push 同一分支，不使用 force push。PR 保持草稿；真實 Google 完整流程、成員人工驗收與完整 Demo 補齊前，change 持續進行中。
