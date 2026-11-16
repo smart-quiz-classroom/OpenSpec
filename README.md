@@ -15,6 +15,7 @@ MVP 位於 `feat/classroom-quiz-mvp` 分支，見[草稿 PR #1](https://github.c
 - [Google 設定與學習單格式](docs/Google設定與學習單.zh-TW.md)
 - [API 與作答規則](docs/API與作答規則.zh-TW.md)
 - [最小驗收及 Demo](docs/最小驗收與Demo.zh-TW.md)
+- [使用者測試回饋（2026-11-17）](docs/使用者測試回饋-2026-11-17.zh-TW.md)
 - [AI 協作紀錄索引](docs/AI協作紀錄.zh-TW.md)
 
 ## 本機啟動（Windows）
