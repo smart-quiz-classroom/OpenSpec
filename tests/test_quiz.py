@@ -1,0 +1,232 @@
+import copy
+import json
+import uuid
+from unittest.mock import patch
+from django.core.exceptions import PermissionDenied
+from django.db import OperationalError, close_old_connections
+from django.test import TestCase, Client
+from django.urls import reverse
+from accounts.models import Account
+from activities.models import Activity, Question
+from activities.services import create_activity, add_participant, remove_participant, save_keys, transition
+from audit.models import OperationLog
+from classroom.errors import QuizError
+from guided_notes.parsing import discover
+from guided_notes.services import confirm_import
+from results.services import snapshot, rows_for
+from submissions.models import Submission
+from submissions.services import submit
+from .support import build_quiz, advance, simple_document
+
+
+class QuizTests(TestCase):
+    def setUp(self):
+        self.teacher, self.other, self.a, self.b, self.activity, self.pa, self.pb, self.doc = build_quiz()
+        self.q = self.activity.questions.first()
+
+    def start(self):
+        advance(self.teacher, self.activity, 'start')
+        advance(self.teacher, self.activity, 'open', self.q)
+
+    def send(self, user=None, answer='CPU', tick=100, identifier=None, question=None):
+        return submit(user or self.a, self.activity.pk, (question or self.q).pk, answer,
+                      identifier or uuid.uuid4(), clock=lambda: tick)
+
+    def test_representative_and_activity_name_constraints(self):
+        with self.assertRaises(QuizError):
+            add_participant(self.teacher, self.activity.pk, self.a.pk, 'new')
+        with self.assertRaises(QuizError):
+            add_participant(self.teacher, self.activity.pk, self.b.pk, 'A 組')
+        other_activity = create_activity(self.teacher, self.activity.name)
+        self.assertNotEqual(other_activity.pk, self.activity.pk)
+
+    def test_owner_and_participation_isolation(self):
+        with self.assertRaises(PermissionDenied):
+            snapshot(self.other, self.activity)
+        outsider = Account.objects.create_user('outsider', password='test-only-secret')
+        with self.assertRaises(PermissionDenied):
+            snapshot(outsider, self.activity)
+        with self.assertRaises(PermissionDenied):
+            add_participant(self.a, self.activity.pk, self.a.pk, 'fake')
+
+    def test_required_keys_and_preparation_freeze(self):
+        self.q.answer_key.delete()
+        with self.assertRaisesMessage(QuizError, '尚缺'):
+            advance(self.teacher, self.activity, 'start')
+        with self.assertRaises(QuizError):
+            save_keys(self.teacher, self.activity.pk, {str(q.pk): [' '] for q in self.activity.questions.all()})
+        save_keys(self.teacher, self.activity.pk, {str(q.pk): ['CPU', '處理器'] for q in self.activity.questions.all()})
+        self.start()
+        with self.assertRaises(QuizError):
+            save_keys(self.teacher, self.activity.pk, {})
+        with self.assertRaises(QuizError):
+            remove_participant(self.teacher, self.activity.pk, self.pa.pk)
+        with self.assertRaises(QuizError):
+            confirm_import(self.teacher, self.activity.pk, self.doc, discover(self.doc))
+
+    def test_once_only_empty_and_raw_answer(self):
+        self.start()
+        with self.assertRaises(QuizError):
+            self.send(answer='　 ')
+        item, replay = self.send(answer=' ｃｐｕ ')
+        self.assertTrue(item.is_correct)
+        self.assertEqual(item.answer, ' ｃｐｕ ')
+        with self.assertRaisesMessage(QuizError, '已提交'):
+            self.send(answer='changed', tick=101)
+        self.assertEqual(Submission.objects.count(), 1)
+
+    def test_idempotent_retry_before_and_after_close(self):
+        self.start()
+        identifier = uuid.uuid4()
+        original, _ = self.send(identifier=identifier)
+        repeated, replay = self.send(identifier=identifier, tick=999)
+        self.assertTrue(replay)
+        self.assertEqual(original.pk, repeated.pk)
+        advance(self.teacher, self.activity, 'close', self.q)
+        self.assertTrue(self.send(identifier=identifier)[1])
+        with self.assertRaises(QuizError):
+            self.send(identifier=identifier, answer='changed')
+        with self.assertRaises(QuizError):
+            self.send(user=self.b, identifier=identifier)
+
+    def test_close_then_submit_and_reveal_then_next(self):
+        self.start()
+        self.send()
+        advance(self.teacher, self.activity, 'close', self.q)
+        with self.assertRaises(QuizError):
+            self.send(user=self.b)
+        next_q = self.activity.questions.all()[1]
+        advance(self.teacher, self.activity, 'open', next_q)
+        self.assertEqual(Submission.objects.count(), 1)
+        self.assertEqual(snapshot(self.a, Activity.objects.get(pk=self.activity.pk))['results'][0]['rows'][0]['answer'], 'CPU')
+
+    def test_double_open_stale_version_and_reopen(self):
+        self.start()
+        with self.assertRaises(QuizError):
+            advance(self.teacher, self.activity, 'open', self.activity.questions.all()[1])
+        with self.assertRaises(QuizError):
+            transition(self.teacher, self.activity.pk, 'close', -1, self.q.pk)
+        advance(self.teacher, self.activity, 'close', self.q)
+        with self.assertRaises(QuizError):
+            advance(self.teacher, self.activity, 'open', self.q)
+
+    def test_speed_correctness_and_competition_ranks(self):
+        self.start()
+        self.send(answer='wrong', tick=100)
+        self.send(user=self.b, tick=100)
+        c = Account.objects.create_user('c')
+        # Build the extra roster only in this test, not through a mutable live UI.
+        from activities.models import ActivityParticipation
+        pc = ActivityParticipation.objects.create(activity=self.activity, account=c, group_name='C 組', position=3)
+        self.send(user=c, tick=101)
+        rows = rows_for(self.q, self.activity.participants.all())
+        self.assertEqual([r['rank'] for r in rows], [1, 1, 3])
+        self.assertEqual([r['correct'] for r in rows], [False, True, True])
+        Submission.objects.filter(participation=self.pb).update(accepted_at_us=101)
+        self.assertEqual([r['rank'] for r in rows_for(self.q, self.activity.participants.all())], [1, 2, 2])
+        d = Account.objects.create_user('d')
+        ActivityParticipation.objects.create(activity=self.activity, account=d, group_name='D 組', position=4)
+        self.send(user=d, tick=102)
+        self.assertEqual([r['rank'] for r in rows_for(self.q, self.activity.participants.all())], [1, 2, 2, 4])
+
+    def test_clock_rollback_does_not_spend_attempt(self):
+        self.start()
+        self.send(tick=100)
+        with self.assertRaises(QuizError):
+            self.send(user=self.b, tick=99)
+        self.assertFalse(Submission.objects.filter(participation=self.pb).exists())
+        self.send(user=self.b, tick=101)
+
+    def test_failed_save_rolls_back(self):
+        self.start()
+        with patch('submissions.services.Submission.objects.create', side_effect=OperationalError('busy')):
+            with self.assertRaises(QuizError):
+                self.send()
+        self.assertEqual(Submission.objects.count(), 0)
+        self.send()
+
+    def test_early_finish_and_missing_answers(self):
+        self.start()
+        self.send()
+        advance(self.teacher, self.activity, 'finish')
+        self.activity.refresh_from_db()
+        state = snapshot(self.a, self.activity)
+        self.assertEqual(state['state'], 'FINISHED')
+        self.assertEqual([q['state'] for q in state['results']], ['REVEALED', 'NOT_RUN', 'NOT_RUN'])
+        missing = state['results'][0]['rows'][1]
+        self.assertIsNone(missing['rank'])
+        self.assertIsNone(missing['correct'])
+        self.assertIsNone(missing['time'])
+
+    def test_import_rollback_and_independent_activity_copy(self):
+        before = list(self.activity.questions.values_list('id', flat=True))
+        broken = discover(self.doc)
+        broken[0]['cell'] = 'A1'
+        with self.assertRaises(QuizError):
+            confirm_import(self.teacher, self.activity.pk, self.doc, broken)
+        self.assertEqual(before, list(self.activity.questions.values_list('id', flat=True)))
+        second = create_activity(self.teacher, 'copy')
+        confirm_import(self.teacher, second.pk, self.doc, discover(self.doc))
+        self.assertTrue(set(before).isdisjoint(second.questions.values_list('id', flat=True)))
+
+    def test_logs_controlled_no_answers_or_passwords(self):
+        self.start()
+        self.send(answer='private-student-answer')
+        summaries = json.dumps(list(OperationLog.objects.values('event', 'summary')))
+        self.assertNotIn('private-student-answer', summaries)
+        self.assertNotIn('test-only-secret', summaries)
+        self.assertIn('activity.open', summaries)
+
+    def test_http_privacy_forgery_and_permissions(self):
+        self.start()
+        self.send(answer='hidden-B-marker', user=self.b)
+        student = Client(); student.force_login(self.a)
+        response = student.get(reverse('state', args=[self.activity.pk]))
+        payload = response.json()
+        self.assertNotIn('hidden-B-marker', response.content.decode())
+        self.assertNotIn('rows', payload['current'])
+        self.assertNotIn('correct', payload['current'])
+        self.assertNotIn('answers', payload['current'])
+        self.assertIsNone(payload['next_question'])
+        self.assertEqual(payload['results'], [])
+        fake = student.post(reverse('submit', args=[self.activity.pk, self.q.pk]),
+            data=json.dumps({'answer':'CPU','request_id':str(uuid.uuid4()),'group_id':self.pb.pk}), content_type='application/json')
+        self.assertEqual(fake.status_code, 403)
+        self.assertEqual(student.post(reverse('control', args=[self.activity.pk, 'finish']), {'version':2}).status_code, 403)
+        self.assertEqual(student.get(reverse('prepare', args=[self.activity.pk])).status_code, 403)
+        self.assertEqual(student.get(reverse('export', args=[self.activity.pk])).status_code, 403)
+        outsider = Client(); outsider.force_login(self.other)
+        self.assertEqual(outsider.get(reverse('state', args=[self.activity.pk])).status_code, 403)
+        self.assertEqual(Client().get(reverse('state', args=[self.activity.pk])).status_code, 302)
+
+    def test_http_csrf_and_submit_does_not_reveal_grading(self):
+        self.start()
+        strict = Client(enforce_csrf_checks=True); strict.force_login(self.a)
+        path = reverse('submit', args=[self.activity.pk, self.q.pk])
+        self.assertEqual(strict.post(path, data='{}', content_type='application/json').status_code, 403)
+        client = Client(); client.force_login(self.a)
+        response = client.post(path, data=json.dumps({'answer':'CPU','request_id':str(uuid.uuid4()),'time':0}), content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(response.json()), {'saved', 'submission', 'replayed'})
+
+    def test_room_templates_render_and_answers_are_escaped(self):
+        teacher_client = Client(); teacher_client.force_login(self.teacher)
+        for name in ['dashboard', 'representatives']:
+            self.assertEqual(teacher_client.get(reverse(name)).status_code, 200)
+        for name in ['prepare', 'room', 'export']:
+            self.assertEqual(teacher_client.get(reverse(name, args=[self.activity.pk])).status_code, 200)
+        self.start()
+        self.send(answer='<script>alert(1)</script>')
+        advance(self.teacher, self.activity, 'close', self.q)
+        student = Client(); student.force_login(self.b)
+        response = student.get(reverse('room', args=[self.activity.pk]))
+        self.assertNotIn('<script>alert(1)</script>', response.content.decode())
+        self.assertIn('\\u003Cscript\\u003E', response.content.decode())
+
+    def test_saved_state_survives_new_client_and_connection(self):
+        self.start(); item, _ = self.send()
+        close_old_connections()
+        client = Client(); client.force_login(self.a)
+        state = client.get(reverse('state', args=[self.activity.pk])).json()
+        self.assertTrue(state['current']['submitted'])
+        self.assertEqual(state['current']['answer'], item.answer)

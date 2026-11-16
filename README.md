@@ -1,2 +1,67 @@
 # OpenSpec
+
 Smart Quiz Classroom - OpenSpec Development
+
+以 Django 實作課堂分組簡答搶答：教師匯入學習單並設定答案，逐題開放及公布，最後回顧並把最快組別的答案寫回原 Google Sheets。
+
+## 目前版本
+
+第一個 change：`build-classroom-quiz-mvp`。這是基本系統的開發版本，後續排行榜及學習分析另開 change。Google 介面已實作；真實 Sheets 驗收需要操作者準備憑證及有寫入權的測試副本，完成前不視為整個 change 驗收通過。
+
+- [整體共同需求](docs/專案整體共同需求.zh-TW.md)
+- [MVP 提案](openspec/changes/build-classroom-quiz-mvp/proposal.md)／[設計](openspec/changes/build-classroom-quiz-mvp/design.md)／[任務進度](openspec/changes/build-classroom-quiz-mvp/tasks.md)
+- [Google 設定與學習單格式](docs/Google設定與學習單.zh-TW.md)
+- [API 與作答規則](docs/API與作答規則.zh-TW.md)
+- [最小驗收及 Demo](docs/最小驗收與Demo.zh-TW.md)
+- [AI 協作紀錄索引](docs/AI協作紀錄.zh-TW.md)
+
+## 本機啟動（Windows）
+
+需要 Python 3.13（`py -3.13 --version`）。在 repository 根目錄執行：
+
+```powershell
+.\setup.cmd
+.\.venv\Scripts\python.exe manage.py seed_demo --generate-access-file --with-fixture
+.\dev.cmd
+```
+
+開啟 <http://127.0.0.1:8000/>。教師帳號 `teacher`，兩組代表 `group-a`、`group-b`。隨機密碼在本機 `.local/demo-access.txt`，此檔不納入 Git，也不應貼到對話、影片或 PR。要自行設定密碼，可省略 `--generate-access-file` 使用隱藏輸入，或先設定 `QUIZ_DEMO_PASSWORD` 環境變數。
+
+`seed_demo` 不覆寫已存在的示範帳號或密碼。修改密碼使用 `manage.py changepassword <帳號>`。建立正式本機教師可用 Django shell 建立 role 為 `TEACHER` 的使用者；學生代表由教師在「管理代表帳號」頁建立，並在各活動的準備頁加入。
+
+`--with-fixture` 匯入提供範例的**離線結構**，不猜測或設定標準答案。教師仍須在準備頁填寫各題答案。離線示例可以驗證本機作答流程，不能實際寫回 Google，也不能當作真實 Google 整合通過。
+
+### 師生操作
+
+1. 教師登入，建立具名稱的活動，建立每組唯一代表帳號並加入名單。
+2. 在準備頁輸入 Google Sheets 連結／ID 及分頁 gid，預覽題號、題數與作答格後確認匯入。重新匯入會清除本場原題目及答案設定，僅準備階段可執行。
+3. 每題填入標準答案；多個可接受寫法一行一個，全部儲存後進入控制台。
+4. 「開始活動」後設定固定；教師依序開題、結束本題並公布，再開放下一題。可提早結束整場，剩餘題目標示未進行。
+5. 學生在獨立瀏覽器／設定檔登入代表帳號，每題只能成功提交一次。重整後維持已提交，不能改答。
+6. 教師及學生在每題結束後看到結果，整場結束後回顧所有題目。未作答無答案或速度名次，與答錯不同。
+7. 教師進入匯出頁，預覽每題最快組別原始答案，再明確執行寫回。最快但答錯仍匯出；最快並列時同一格分行保存各並列組名與答案。
+
+比對規則採 NFKC、去除前後空白、忽略大小寫的完全比對，不猜同義詞、不忽略內部空白或標點。速度順位與正確性分開；P0 沒有合併總分。
+
+### 環境與執行限制
+
+- 使用本專案 `.venv` 及 `requirements.txt` 鎖定版本，不和其他專案共用套件。
+- SQLite 本地資料庫及 `.local` 本機檔案不提交。備份 migration 前的資料庫時請先停止服務；Google 寫回不會因本機資料庫還原而撤銷。
+- `dev.cmd` 限本機單程序並關閉自動重載。業務寫入以同一程序互斥與短交易排序；不適用多 worker、公網部署或高併發。
+- `.env.example` 僅列變數名稱；應用程式讀取程序環境變數，**不會自動載入 `.env`**。本機 Django secret 首次啟動產生於忽略的 `.local`，亦可用 `DJANGO_SECRET_KEY` 指定。
+- 不需 Node.js 執行網頁；OpenSpec CLI 本身的工具環境與 Django 程式分開。
+
+## 自動驗證
+
+```powershell
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
+.\.venv\Scripts\python.exe manage.py test tests
+openspec validate build-classroom-quiz-mvp --strict
+```
+
+測試包含提供單題／題組結構、不同題數與行列、角色與活動隔離、一次提交、多連線競態、結束邊界、重送、規範化判答、保密、並列名次、最快答錯匯出、來源變動及未知寫入結果的安全恢復。MemorySheets 及 mock 只驗證邏輯，不代表已連接真實 Google。
+
+## 後續分工
+
+先完成最小驗收及真實 Sheets 驗收，再核對整個 change、同步主規格與歸檔。排行榜、學習分析、題組或 CSV 以後續 change 分工；先共同定義計分政策與分析口徑，避免兩組實作不同。保留分支與 PR 歷史，不覆寫原始提交來配合新規則。
