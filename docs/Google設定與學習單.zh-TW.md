@@ -18,7 +18,7 @@ $env:GOOGLE_APPLICATION_CREDENTIALS = 'D:\private\quiz-service-account.json'
 
 本機也可在忽略的 `.local/google-credentials-path.txt` 保存憑證的完整檔案路徑（一行 UTF-8 文字，不是金鑰內容）。`dev.cmd` 會在沒有預先設定環境變數時載入該路徑；此檔案及實際憑證均不可提交。環境變數仍優先，沒有設定本機路徑的其他成員不受影響。
 
-5. 從 Google Sheets URL 的 `/d/<ID>/` 取得試算表 ID；分頁 `gid` 為 URL 中 `gid=` 後的整數。準備頁填入連結／ID 與 gid，按預覽。
+5. 準備頁貼上含 `gid=` 的完整 Google Sheets 連結，分頁 gid 欄留空即可自動辨識（支援網址查詢參數及 `#gid=`）。若只輸入試算表 ID，或連結沒有 gid，請另外填寫分頁 gid；手動填寫會優先使用該值。`0` 也是有效分頁識別值，不能當成所有分頁的預設。
 6. 確認題數、題號及目標作答格，再確認匯入。以一場短活動驗證原填空寫回及非目標內容／格式未變。
 
 官方參考：[服務帳號](https://developers.google.com/identity/protocols/oauth2/service-account)、[Google Sheets 讀取](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get)、[答案值批次寫入](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/batchUpdate)。

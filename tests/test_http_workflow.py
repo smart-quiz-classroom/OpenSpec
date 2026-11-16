@@ -11,6 +11,41 @@ from .support import simple_document, MemorySheets
 
 
 class HttpWorkflowTests(TestCase):
+    def test_import_preview_uses_gid_from_complete_link_without_separate_field(self):
+        teacher = Account.objects.create_user('t', role='TEACHER')
+        client = Client(); client.force_login(teacher)
+        activity = Activity.objects.create(owner=teacher, name='分頁辨識')
+        url = reverse('prepare', args=[activity.pk])
+        for suffix, explicit, wanted in [('?gid=1560725402#gid=1560725402', '', 1560725402),
+                                         ('#gid=7', '', 7), ('?gid=7', '', 7),
+                                         ('?gid=7', '0', 0)]:
+            with self.subTest(suffix=suffix, explicit=explicit):
+                document = simple_document(2)
+                document['sheet_id'] = wanted
+                with patch('classroom.views.GoogleSheets') as google:
+                    google.return_value.fetch.return_value = document
+                    response = client.post(url, {'action':'preview', 'spreadsheet':
+                        'https://docs.google.com/spreadsheets/d/test_google_sheet_id/edit'+suffix,
+                        'sheet_id':explicit})
+                    self.assertEqual(response.status_code, 302)
+                    google.return_value.fetch.assert_called_once_with('test_google_sheet_id', wanted)
+                preview = client.session[f'import_preview_{activity.pk}']
+                self.assertEqual(preview['document']['sheet_id'], wanted)
+                self.assertEqual(len(preview['mapping']), 2)
+
+    def test_missing_or_invalid_gid_does_not_contact_google(self):
+        teacher = Account.objects.create_user('t', role='TEACHER')
+        client = Client(); client.force_login(teacher)
+        activity = Activity.objects.create(owner=teacher, name='分頁驗證')
+        for suffix in ['', '?gid=-1', '#gid=abc']:
+            with self.subTest(suffix=suffix), patch('classroom.views.GoogleSheets') as google:
+                response = client.post(reverse('prepare', args=[activity.pk]), {
+                    'action':'preview','spreadsheet':
+                    'https://docs.google.com/spreadsheets/d/test_google_sheet_id/edit'+suffix})
+                self.assertEqual(response.status_code, 400)
+                self.assertContains(response, '請貼上包含 gid 的完整連結', status_code=400)
+                google.assert_not_called()
+
     def test_teacher_two_groups_full_workflow_with_google_mock(self):
         teacher = Account.objects.create_user('t', password='test-only-secret', role='TEACHER')
         a = Account.objects.create_user('a', password='test-only-secret', created_by=teacher)

@@ -16,7 +16,7 @@ from activities.services import owner, create_activity, add_participant, remove_
 from audit.services import log
 from classroom.errors import QuizError
 from classroom.locking import WRITE_LOCK
-from guided_notes.google import GoogleSheets, spreadsheet_id
+from guided_notes.google import GoogleSheets, spreadsheet_id, sheet_id_from_input
 from guided_notes.parsing import discover
 from guided_notes.services import confirm_import, preview_export, execute_export
 from guided_notes.models import ExportAttempt
@@ -111,8 +111,10 @@ def prepare(request, activity_id):
                         raise QuizError('校正對應題號重複。')
                     overrides[number.strip()] = cell.strip()
             try:
-                doc = GoogleSheets().fetch(spreadsheet_id(request.POST.get('spreadsheet', '')),
-                                           int(request.POST.get('sheet_id', '0')))
+                link = request.POST.get('spreadsheet', '')
+                book_id = spreadsheet_id(link)
+                selected_sheet = sheet_id_from_input(link, request.POST.get('sheet_id', ''))
+                doc = GoogleSheets().fetch(book_id, selected_sheet)
                 mapping = discover(doc, overrides)
             except QuizError:
                 log(request.user, activity, 'notes.preview_failed', success=False, summary='匯入預覽未完成')

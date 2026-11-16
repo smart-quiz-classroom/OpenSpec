@@ -1,6 +1,6 @@
 import os
 import re
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 from pathlib import Path
 from classroom.errors import QuizError
 
@@ -24,6 +24,18 @@ def spreadsheet_id(value):
     if not re.fullmatch(r'[A-Za-z0-9_-]{10,200}', value):
         raise QuizError('試算表 ID 格式不正確。')
     return value
+
+
+def sheet_id_from_input(value, explicit=''):
+    selected = str(explicit).strip()
+    if not selected:
+        parsed = urlparse(value.strip())
+        query = parse_qs(parsed.query, keep_blank_values=True)
+        fragment = parse_qs(parsed.fragment, keep_blank_values=True)
+        selected = (fragment.get('gid') or query.get('gid') or [''])[0]
+    if not re.fullmatch(r'[0-9]+', selected):
+        raise QuizError('請貼上包含 gid 的完整連結，或填寫分頁 gid（0 或正整數）。')
+    return int(selected)
 
 
 def document_from_response(book, wanted_sheet):
