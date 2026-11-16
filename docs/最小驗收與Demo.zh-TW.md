@@ -70,6 +70,6 @@ openspec validate build-classroom-quiz-mvp --strict
 
 目前任務進度為 39／44；原始碼在 `feat/classroom-quiz-mvp` 分支，本地提交保留遠端初始 README 的歷史。遠端已設為 `https://github.com/smart-quiz-classroom/OpenSpec.git`。
 
-2026-11-16 嘗試推送時，GitHub 回覆 403、未授予寫入權限；使用者選擇先保留本機、稍後再處理上傳。因此目前沒有成功的遠端 MVP 分支或 PR，不宣稱已上傳。
+2026-11-16 首次嘗試推送時，GitHub 回覆 403，當時先保留本機。使用者同日恢復上傳工作後，已確認認證具有 Write 權限，成功推送 `feat/classroom-quiz-mvp` 並建立[草稿 PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)。
 
-待本機 Git 認證取得該 repository 的 Write 權限，且使用者恢復上傳工作後，可在本地分支執行 `git push -u origin feat/classroom-quiz-mvp`。不需重建第一個 change，也不使用 force push。
+目前 MVP 已上傳至該分支；`main` 保留原初始提交，尚未合併。後續更新可正常 push 同一分支，不使用 force push。PR 明列 39／44 進度及尚待真實 Google、成員人工驗收與完整 Demo 的項目，補齊前保持草稿與 change 進行中。
