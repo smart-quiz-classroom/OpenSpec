@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+.env
+.local/
+credentials*.json
+*service-account*.json
+token*.json
+.pytest_cache/
+test-results/
+playwright-report/
+*.log
