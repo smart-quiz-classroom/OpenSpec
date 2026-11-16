@@ -97,18 +97,20 @@ openspec validate build-classroom-quiz-mvp --strict
 | 4:00–4:45 | 預覽最快組答案並寫回原 Sheets，核對原填空 |
 | 4:45–5:00 | 說明 OpenSpec 文件與後續 change 分工 |
 
-此腳本尚未以真實 Google 完整排演，不宣稱 9.4 已完成。正式影片需在五分鐘內並包含教師與至少兩組學生，成員確認後再錄製及上傳。
+此腳本是目前 MVP 的草稿。2026-11-17 使用者確認系統還會經過多個 changes，因此待後續功能整合穩定後再依最終展示範圍修訂及完整排演，9.4 保留未完成。正式影片需在五分鐘內並包含教師與至少兩組學生，成員確認後再錄製及上傳。
 
-## 尚待完成的第一個 change 項目
+## 保留至專題最終交付階段的項目
 
 - 9.4：帶真實 Sheets 寫回的完整計時排演。
 - 9.5：AI 對話原文／實際成員分工及協作 PR 的最終交付核對，依實際完成才勾選。
 
-本版已通過一次真實 Sheets 基本流程及使用者人工驗收，可作為分享給組員試用的 MVP 基礎；其餘整合與交付補齊前，change 保持進行中，不提前同步為全部完成或歸檔。
+使用者已確認這兩項目前不急著執行，因為整個系統仍需多個功能 changes。現有任務清單保留兩個未勾選項，作為最終交付追蹤；不阻擋接續新增、分工與實作其他 changes。AI 對話與實際貢獻於開發期間持續保存，9.5 的最終彙整留到交付階段。
+
+本版已通過一次真實 Sheets 基本流程、使用者人工驗收及變動版型整合，可作為後續迭代的 MVP 基礎。接下來先對齊使用者回饋與後續功能需求，再逐項開 change、實作及驗收；目前保持第一個 change 未歸檔，不提前將最終展示與交付標示完成。
 
 ## 本機交付與遠端狀態
 
-目前任務進度為 42／44（Google 連線讀取 3.2、真實完整流程 9.1 及變動版型 9.2 已完成）；原始碼在 `feat/classroom-quiz-mvp` 分支，本地提交保留遠端初始 README 的歷史。遠端已設為 `https://github.com/smart-quiz-classroom/OpenSpec.git`。
+目前任務勾選數為 42／44（Google 連線讀取 3.2、真實完整流程 9.1 及變動版型 9.2 已完成）；這是目前 change 的追蹤數，整個專題的後續功能仍依共同需求與新 changes 推進。原始碼在 `feat/classroom-quiz-mvp` 分支，本地提交保留遠端初始 README 的歷史。遠端已設為 `https://github.com/smart-quiz-classroom/OpenSpec.git`。
 
 2026-11-16 首次嘗試推送時，GitHub 回覆 403，當時先保留本機。使用者同日恢復上傳工作後，已確認認證具有 Write 權限，成功推送 `feat/classroom-quiz-mvp` 並建立[草稿 PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)。
 
