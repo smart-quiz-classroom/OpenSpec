@@ -27,6 +27,33 @@
     });
     grid.append(body); wrapper.append(grid); return wrapper;
   };
+  const groupTable = (rows, children, revealed) => {
+    children = [...children].sort((a, b) => (a.sub_position ?? a.number) - (b.sub_position ?? b.number));
+    const wrapper = node('div', null, 'table-wrap'), grid = node('table');
+    const head = node('tr');
+    ['組別', ...children.map(child => `回答 (${child.sub_position ?? child.number})`), '正確性', '速度順位', '提交時間（UTC）']
+      .forEach(label => head.append(node('th', label)));
+    grid.append(node('thead')); grid.firstChild.append(head);
+    const body = node('tbody');
+    rows.forEach(row => {
+      const tr = node('tr'); tr.append(node('td', row.group));
+      children.forEach(child => {
+        const answer = row.answers?.[String(child.id)];
+        tr.append(node('td', row.submitted ? (answer?.answer ?? '') : '未作答', 'prewrap'));
+      });
+      const answers = row.answers || {};
+      const correctCount = Number.isFinite(row.correct_count)
+        ? row.correct_count
+        : children.reduce((count, child) => count + (answers[String(child.id)]?.correct ? 1 : 0), 0);
+      const totalCount = Number.isFinite(row.total_count) ? row.total_count : children.length;
+      const correctness = row.submitted && revealed ? `${correctCount}/${totalCount}` : '—';
+      tr.append(node('td', correctness));
+      tr.append(node('td', row.rank === null ? '—' : `第 ${row.rank} 名`));
+      tr.append(node('td', row.time || '—'));
+      body.append(tr);
+    });
+    grid.append(body); wrapper.append(grid); return wrapper;
+  };
   function button(action, label, question, className = 'primary') {
     const form = node('form'); form.method = 'post';
     form.action = `/activities/${state.id}/control/${action}/`;
@@ -55,18 +82,48 @@
     }
     const current = state.current;
     document.getElementById('current-label').textContent = current ? '現在作答' : '課堂狀態';
-    document.getElementById('current-title').textContent = current ? `第 ${current.number} 題` :
+    document.getElementById('current-title').textContent = current ? `${current.kind_label || '單題'} · 第 ${current.number} 題` :
       state.state === 'FINISHED' ? '本場活動已結束' : state.state === 'PREPARING' ? '等待教師開始活動' : '等待教師開放下一題';
     document.getElementById('current-note').textContent = current ?
       (state.teacher ? '各組作答狀況僅教師可見。' : '以本組答案提交；題目結束後一起看結果。') : '已公布題目的結果保留在下方。';
     const live = document.getElementById('live-rows');
     live.replaceChildren();
-    if (state.teacher && current) live.append(table(current.rows));
+    if (state.teacher && current) {
+      live.append(current.children?.length > 1 ? groupTable(current.rows, current.children, false) : table(current.rows));
+    }
     if (!state.teacher) {
       const form = document.getElementById('answer-form'), answer = document.getElementById('answer');
-      if ((current?.id || null) !== questionId) {
+      const previousQuestionId = questionId;
+      const draftAnswers = Object.fromEntries([...document.querySelectorAll('#group-answers textarea')]
+        .map(input => [input.dataset.questionId, input.value]));
+      const sameQuestion = (current?.id || null) === previousQuestionId;
+      if (!sameQuestion) {
         questionId = current?.id || null; answer.value = '';
         document.getElementById('answer-status').textContent = '';
+      }
+      const groupAnswers = document.getElementById('group-answers');
+      const singleLabel = document.getElementById('single-answer-label');
+      const activeInput = document.activeElement?.matches('#group-answers textarea') ? document.activeElement : null;
+      const activeQuestionId = activeInput?.dataset.questionId;
+      const activeSelection = activeInput ? [activeInput.selectionStart, activeInput.selectionEnd] : null;
+      groupAnswers.replaceChildren();
+      if (current?.children?.length > 1) {
+        singleLabel.hidden = true; answer.hidden = true; answer.required = false;
+        current.children.forEach(child => {
+          const label = node('label', `子題 ${child.number}`);
+          const input = node('textarea'); input.dataset.questionId = child.id; input.rows = 3;
+          input.maxLength = 10000; input.required = true; input.disabled = !current || current.submitted || busy;
+          const serverAnswer = current.answers?.[String(child.id)];
+          input.value = current.submitted ? (serverAnswer || '') :
+            (sameQuestion ? (draftAnswers[String(child.id)] || '') : '');
+          groupAnswers.append(label, input);
+          if (activeQuestionId === String(child.id) && !input.disabled) {
+            input.focus();
+            if (activeSelection) input.setSelectionRange(...activeSelection);
+          }
+        });
+      } else {
+        singleLabel.hidden = false; answer.hidden = false; answer.required = true;
       }
       if (current?.submitted) answer.value = current.answer;
       answer.disabled = !current || current.submitted || busy;
@@ -78,8 +135,15 @@
     if (!state.results.length) results.append(node('div', '題目結束後，結果會出現在這裡。', 'empty card'));
     state.results.forEach(question => {
       const card = node('article', null, 'card');
-      card.append(node('h3', `第 ${question.number} 題`));
+      card.append(node('h3', `${question.kind_label || '單題'} · 第 ${question.number} 題`));
       if (question.state === 'NOT_RUN') card.append(node('p', '未進行', 'muted'));
+      else if (question.children) {
+        card.append(node('p', '標準答案:', 'key-answer'));
+        question.children.forEach(child => {
+          card.append(node('div', `(${child.sub_position ?? child.number}) ${child.answers.join(' ／ ')}`, 'key-answer'));
+        });
+        card.append(groupTable(question.rows, question.children, true));
+      }
       else {
         card.append(node('p', `標準答案：${question.answers.join(' ／ ')}`, 'key-answer'));
         card.append(table(question.rows));
@@ -105,16 +169,20 @@
   document.getElementById('answer-form')?.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy || !state.current || state.current.submitted) return;
-    const question = state.current.id, answer = document.getElementById('answer').value;
+    const question = state.current.id;
     const storageKey = `quiz-request-${state.id}-${question}`;
     let id = sessionStorage.getItem(storageKey);
     if (!id) { id = crypto.randomUUID(); sessionStorage.setItem(storageKey, id); }
     busy = true; render(state);
     const message = document.getElementById('answer-status'); message.textContent = '正在保存本組答案…';
+    const groupInputs = [...document.querySelectorAll('#group-answers textarea')];
+    const answers = Object.fromEntries(groupInputs.map(input => [input.dataset.questionId, input.value]));
+    const body = groupInputs.length ? {answers, request_id: id} :
+      {answer: document.getElementById('answer').value, request_id: id};
     try {
       const response = await fetch(`/api/activities/${state.id}/questions/${question}/submit/`, {
         method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
-        body: JSON.stringify({answer, request_id: id}),
+        body: JSON.stringify(body),
       });
       if (response.redirected) throw new Error('登入狀態已變更，請重新登入。');
       const data = await response.json();

@@ -21,7 +21,7 @@ from guided_notes.parsing import discover
 from guided_notes.services import confirm_import, preview_export, execute_export
 from guided_notes.models import ExportAttempt
 from results.services import snapshot
-from submissions.services import submit
+from submissions.services import submit, submit_group
 
 
 def errors(view):
@@ -133,6 +133,9 @@ def prepare(request, activity_id):
     questions = list(activity.questions.select_related('answer_key'))
     for question in questions:
         question.answer_text = '\n'.join(question.answer_key.answers) if hasattr(question, 'answer_key') else ''
+        is_group = question.group_id and question.group.questions.count() > 1
+        question.kind_label = '題組' if is_group else '單題'
+        question.kind_class = 'tag-group' if is_group else 'tag-single'
     return render(request, 'prepare.html', {'activity': activity, 'questions': questions,
         'members': activity.participants.select_related('account'),
         'accounts': Account.objects.filter(created_by=request.user, role=Account.Role.GROUP, is_active=True),
@@ -175,6 +178,9 @@ def submit_answer(request, activity_id, question_id):
         raise QuizError('提交內容必須是有效 JSON。')
     if not isinstance(data, dict) or any(key in data for key in ['group_id', 'account_id', 'participation_id']):
         raise QuizError('組別身分由登入帳號決定，不可指定其他組別。', 403)
+    if 'answers' in data:
+        item, replayed = submit_group(request.user, activity_id, question_id, data.get('answers'), data.get('request_id'))
+        return JsonResponse({'saved': True, 'group_submission': item.pk, 'replayed': replayed})
     item, replayed = submit(request.user, activity_id, question_id, data.get('answer'), data.get('request_id'))
     return JsonResponse({'saved': True, 'submission': item.pk, 'replayed': replayed})
 

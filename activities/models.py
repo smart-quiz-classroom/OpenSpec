@@ -35,6 +35,25 @@ class ActivityParticipation(models.Model):
         ]
 
 
+class QuestionGroup(models.Model):
+    activity = models.ForeignKey(Activity, related_name='question_groups', on_delete=models.CASCADE)
+    number = models.CharField(max_length=40)
+    position = models.PositiveIntegerField()
+    state = models.CharField(max_length=10, choices=[
+        ('PENDING', '尚未開放'), ('OPEN', '作答中'), ('REVEALED', '已公布'), ('NOT_RUN', '未進行')
+    ], default='PENDING')
+    opened_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['position']
+        constraints = [
+            models.UniqueConstraint(fields=['activity', 'number'], name='unique_activity_question_group_number'),
+            models.UniqueConstraint(fields=['activity', 'position'], name='unique_activity_question_group_position'),
+            models.UniqueConstraint(condition=models.Q(state='OPEN'), fields=['activity'], name='one_open_question_group'),
+        ]
+
+
 class Question(models.Model):
     class State(models.TextChoices):
         PENDING = 'PENDING', '尚未開放'
@@ -49,11 +68,14 @@ class Question(models.Model):
     opened_at = models.DateTimeField(null=True, blank=True)
     closed_at = models.DateTimeField(null=True, blank=True)
     target = models.JSONField()
+    group = models.ForeignKey(QuestionGroup, related_name='questions', null=True, blank=True,
+                              on_delete=models.CASCADE)
+    sub_position = models.PositiveIntegerField(default=1)
+    text_snapshot = models.TextField(blank=True)
 
     class Meta:
         ordering = ['position']
         constraints = [
-            models.UniqueConstraint(fields=['activity', 'number'], name='unique_activity_question_number'),
             models.UniqueConstraint(fields=['activity', 'position'], name='unique_activity_question_position'),
-            models.UniqueConstraint(fields=['activity'], condition=models.Q(state='OPEN'), name='one_open_question'),
+            models.UniqueConstraint(fields=['group', 'sub_position'], name='unique_question_group_sub_position'),
         ]

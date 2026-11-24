@@ -24,16 +24,20 @@ class ParsingTests(SimpleTestCase):
         self.assertEqual(mapping[0]['cell'], 'G7')
         self.assertEqual(mapping[-1]['cell'], 'G14')
 
-    def test_groups_are_rejected(self):
-        with self.assertRaisesMessage(QuizError, '題組'):
-            discover(fixture('group'))
+    def test_groups_are_discovered_with_child_questions(self):
+        mapping = discover(fixture('group'))
+        self.assertEqual(len(mapping), 6)
+        self.assertEqual([m['group_number'] for m in mapping], ['1', '1', '2', '2', '3', '4'])
+        self.assertEqual([m['sub_position'] for m in mapping], [1, 2, 1, 2, 1, 1])
+        self.assertEqual([m['cell'] for m in mapping[:4]], ['H5', 'H6', 'H8', 'H9'])
+        self.assertEqual([m['kind_label'] for m in mapping], ['題組', '題組', '題組', '題組', '單題', '單題'])
 
     def test_duplicate_numbers_and_empty_sheet(self):
         doc = simple_document()
         doc['values'][2][0] = 1
         with self.assertRaisesMessage(QuizError, '重複'):
             discover(doc)
-        with self.assertRaisesMessage(QuizError, '沒有有效單題'):
+        with self.assertRaisesMessage(QuizError, '沒有有效題組'):
             discover(simple_document(0))
 
     def test_manual_correction_and_formula_rejection(self):

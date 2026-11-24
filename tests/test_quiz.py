@@ -7,15 +7,15 @@ from django.db import OperationalError, close_old_connections
 from django.test import TestCase, Client
 from django.urls import reverse
 from accounts.models import Account
-from activities.models import Activity, Question
+from activities.models import Activity, Question, QuestionGroup
 from activities.services import create_activity, add_participant, remove_participant, save_keys, transition
 from audit.models import OperationLog
 from classroom.errors import QuizError
 from guided_notes.parsing import discover
 from guided_notes.services import confirm_import
 from results.services import snapshot, rows_for
-from submissions.models import Submission
-from submissions.services import submit
+from submissions.models import Submission, GroupSubmission
+from submissions.services import submit, submit_group
 from .support import build_quiz, advance, simple_document
 
 
@@ -27,6 +27,41 @@ class QuizTests(TestCase):
     def start(self):
         advance(self.teacher, self.activity, 'start')
         advance(self.teacher, self.activity, 'open', self.q)
+
+    def test_group_import_creates_group_and_child_questions_atomically(self):
+        group_doc = json.loads((__import__('pathlib').Path(__file__).parent / 'fixtures' / 'group.json').read_text(encoding='utf-8'))
+        mapping = discover(group_doc)
+        confirm_import(self.teacher, self.activity.pk, group_doc, mapping)
+        self.assertEqual(QuestionGroup.objects.filter(activity=self.activity).count(), 4)
+        self.assertEqual(self.activity.questions.count(), 6)
+        self.assertEqual(list(self.activity.questions.values_list('number', 'sub_position')),
+                         [('1', 1), ('1', 2), ('2', 1), ('2', 2), ('3', 1), ('4', 1)])
+
+    def test_group_submission_is_atomic_and_shares_server_time(self):
+        group_doc = json.loads((__import__('pathlib').Path(__file__).parent / 'fixtures' / 'group.json').read_text(encoding='utf-8'))
+        confirm_import(self.teacher, self.activity.pk, group_doc, discover(group_doc))
+        save_keys(self.teacher, self.activity.pk, {str(q.pk): ['CPU'] for q in self.activity.questions.all()})
+        advance(self.teacher, self.activity, 'start')
+        first = self.activity.questions.order_by('position').first()
+        advance(self.teacher, self.activity, 'open', first)
+        children = list(first.group.questions.order_by('sub_position'))
+        with self.assertRaises(QuizError):
+            submit_group(self.a, self.activity.pk, first.pk, {str(children[0].pk): 'CPU'}, uuid.uuid4(), clock=lambda: 100)
+        parent, replayed = submit_group(self.a, self.activity.pk, first.pk,
+            {str(children[0].pk): 'CPU', str(children[1].pk): 'wrong'}, uuid.uuid4(), clock=lambda: 100)
+        self.assertFalse(replayed)
+        self.assertEqual(parent.answers.count(), 2)
+        self.assertEqual(set(parent.answers.values_list('accepted_at_us', flat=True)), {100})
+        self.assertEqual(list(parent.answers.order_by('question__sub_position').values_list('is_correct', flat=True)), [True, False])
+        self.assertEqual(GroupSubmission.objects.count(), 1)
+        advance(self.teacher, self.activity, 'close', first)
+        state = snapshot(self.teacher, self.activity)
+        self.assertEqual(len(state['results']), 1)
+        self.assertEqual(len(state['results'][0]['children']), 2)
+        self.assertEqual([child['sub_position'] for child in state['results'][0]['children']], [1, 2])
+        self.assertEqual(state['results'][0]['rows'][0]['rank'], 1)
+        self.assertEqual(state['results'][0]['rows'][0]['correct_count'], 1)
+        self.assertEqual(state['results'][0]['rows'][0]['total_count'], 2)
 
     def send(self, user=None, answer='CPU', tick=100, identifier=None, question=None):
         return submit(user or self.a, self.activity.pk, (question or self.q).pk, answer,
