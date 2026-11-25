@@ -9,7 +9,7 @@ from classroom.errors import QuizError
 from classroom.locking import WRITE_LOCK
 from grading.models import AnswerKey
 from grading.services import acceptable_answers
-from .models import Activity, ActivityParticipation, Question
+from .models import Activity, ActivityParticipation, Question, QuestionGroup
 
 
 def owner(user, activity):
@@ -107,24 +107,33 @@ def transition(user, activity_id, action, version, question_id=None):
                 raise QuizError('尚缺標準答案：' + '、'.join(missing))
             activity.state, activity.started_at = Activity.State.RUNNING, now
         elif action == 'open':
-            if activity.state != Activity.State.RUNNING or activity.questions.filter(state=Question.State.OPEN).exists():
+            if activity.state != Activity.State.RUNNING or activity.question_groups.filter(state=Question.State.OPEN).exists():
                 raise QuizError('活動未進行或仍有題目作答中。', 409)
-            question = activity.questions.filter(state=Question.State.PENDING).first()
-            if not question or question.pk != question_id:
+            question = activity.questions.select_related('group').filter(pk=question_id, state=Question.State.PENDING).first()
+            group = question.group if question else None
+            if not group or group.state != Question.State.PENDING:
                 raise QuizError('請依順序開放下一題，已公布題目不能重開。', 409)
-            question.state, question.opened_at = Question.State.OPEN, now
-            question.save(update_fields=['state', 'opened_at'])
+            next_group = activity.question_groups.filter(state=Question.State.PENDING).first()
+            if group.pk != next_group.pk:
+                raise QuizError('請依順序開放下一題，已公布題目不能重開。', 409)
+            group.state, group.opened_at = Question.State.OPEN, now
+            group.save(update_fields=['state', 'opened_at'])
+            activity.questions.filter(group=group).update(state=Question.State.OPEN, opened_at=now)
         elif action == 'close':
             if activity.state != Activity.State.RUNNING:
                 raise QuizError('活動未進行。', 409)
-            question = activity.questions.filter(pk=question_id, state=Question.State.OPEN).first()
-            if not question:
+            question = activity.questions.select_related('group').filter(pk=question_id).first()
+            group = question.group if question else None
+            if not group or group.state != Question.State.OPEN:
                 raise QuizError('此題未開放或已結束。', 409)
-            question.state, question.closed_at = Question.State.REVEALED, now
-            question.save(update_fields=['state', 'closed_at'])
+            group.state, group.closed_at = Question.State.REVEALED, now
+            group.save(update_fields=['state', 'closed_at'])
+            activity.questions.filter(group=group).update(state=Question.State.REVEALED, closed_at=now)
         elif action == 'finish':
             if activity.state != Activity.State.RUNNING:
                 raise QuizError('僅進行中的活動可結束。', 409)
+            activity.question_groups.filter(state=Question.State.OPEN).update(state=Question.State.REVEALED, closed_at=now)
+            activity.question_groups.filter(state=Question.State.PENDING).update(state=Question.State.NOT_RUN)
             activity.questions.filter(state=Question.State.OPEN).update(state=Question.State.REVEALED, closed_at=now)
             activity.questions.filter(state=Question.State.PENDING).update(state=Question.State.NOT_RUN)
             activity.state, activity.finished_at = Activity.State.FINISHED, now

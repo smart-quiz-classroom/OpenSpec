@@ -131,3 +131,12 @@ class ExportTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '&lt;img')
         self.assertNotContains(response, '<img src=x')
+
+    def test_export_view_shows_first_group_subquestion(self):
+        ExportAttempt.objects.create(activity=self.activity, actor=self.teacher,
+            fingerprint='test', items=[{'kind': '題組', 'number': '1',
+                'sub_position': 1, 'range': 'Sheet!A1', 'groups': [],
+                'before': '', 'after': ''}])
+        client = Client(); client.force_login(self.teacher)
+        response = client.get(reverse('export', args=[self.activity.pk]))
+        self.assertContains(response, '1 / 第 1 小題')

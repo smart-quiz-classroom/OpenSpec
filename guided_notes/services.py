@@ -1,5 +1,5 @@
 from django.db import transaction
-from activities.models import Activity, Question
+from activities.models import Activity, Question, QuestionGroup
 from activities.services import owner, preparing
 from audit.services import log
 from classroom.errors import QuizError
@@ -9,9 +9,14 @@ from .parsing import discover, fingerprint, value_at, a1_range
 from .google import GoogleSheets, SheetsError
 
 
+def _mapping_overrides(mapping):
+    return {f"{m['number']}.{m['sub_position']}" if m.get('group_size', 1) > 1 else m['number']: m['cell']
+            for m in mapping}
+
+
 def confirm_import(user, activity_id, document, mapping):
     # Revalidate browser preview data and source-derived mappings before any mutation.
-    checked = discover(document, {m['number']: m['cell'] for m in mapping})
+    checked = discover(document, _mapping_overrides(mapping))
     if checked != mapping:
         raise QuizError('預覽對應已變更，請重新產生。', 409)
     with WRITE_LOCK, transaction.atomic():
@@ -19,12 +24,23 @@ def confirm_import(user, activity_id, document, mapping):
         owner(user, activity)
         preparing(activity)
         activity.questions.all().delete()
+        activity.question_groups.all().delete()
         GuidedNotesSource.objects.update_or_create(activity=activity, defaults={
             'spreadsheet_id': document['spreadsheet_id'], 'sheet_id': document['sheet_id'],
             'sheet_title': document['title'], 'snapshot': document,
             'mapping': checked, 'fingerprint': fingerprint(document, checked)})
-        Question.objects.bulk_create([Question(activity=activity, number=m['number'], position=i,
-                                               target=m) for i, m in enumerate(checked, 1)])
+        groups = {}
+        for m in checked:
+            groups.setdefault(m['number'], QuestionGroup(
+                activity=activity, number=m['number'], position=m['group_position']))
+        QuestionGroup.objects.bulk_create(groups.values())
+        groups = {g.number: g for g in activity.question_groups.all()}
+        Question.objects.bulk_create([
+            Question(activity=activity, group=groups[m['number']], number=m['number'],
+                     position=i, sub_position=m['sub_position'],
+                     text_snapshot=m.get('description', ''), target=m)
+            for i, m in enumerate(checked, 1)
+        ])
         activity.state_version += 1
         activity.save(update_fields=['state_version'])
         log(user, activity, 'notes.imported', summary=f'{len(checked)} 題')
@@ -34,7 +50,7 @@ def current_document(adapter, source):
     doc = adapter.fetch(source.spreadsheet_id, source.sheet_id)
     # Re-discover with explicit mappings: also detects new/removed questions and groups.
     try:
-        checked = discover(doc, {m['number']: m['cell'] for m in source.mapping})
+        checked = discover(doc, _mapping_overrides(source.mapping))
     except QuizError:
         raise QuizError('學習單結構或填空對應已改變，請核對原來源。', 409) from None
     if checked != source.mapping or fingerprint(doc, checked) != source.fingerprint:
@@ -60,6 +76,8 @@ def preview_export(user, activity_id, adapter=None):
         after = winners[0].answer if len(winners) == 1 else '\n'.join(f'{s.participation.group_name}：{s.answer}' for s in winners)
         target = question.target
         items.append({'number': question.number, 'cell': target['cell'],
+                      'kind': '題組' if question.group and question.group.questions.count() > 1 else '單題',
+                      'sub_position': question.sub_position,
                       'row': target['target_row'], 'col': target['target_col'],
                       'range': a1_range(doc['title'], target['cell']),
                       'before': value_at(doc, target['target_row'], target['target_col']),
