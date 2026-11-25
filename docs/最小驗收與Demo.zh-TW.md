@@ -115,3 +115,7 @@ openspec validate build-classroom-quiz-mvp --strict
 2026-11-16 首次嘗試推送時，GitHub 回覆 403，當時先保留本機。使用者同日恢復上傳工作後，已確認認證具有 Write 權限，成功推送 `feat/classroom-quiz-mvp` 並建立[草稿 PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)。
 
 2026-11-17 使用者授權將目前 MVP、測試回饋與交接資料整合至 `main`，供組員接手新 change。後續功能從更新後的 `main` 開新分支與 PR；完整 Demo 及交付資料仍依排程保留未完成，OpenSpec change 不因程式合併而自動歸檔。題組尚未支援，已在 [開發交接](開發交接.zh-TW.md) 明列為待開發能力。
+
+## 2026-11-25 後續補充
+
+後續 `add-question-groups` 已完成並封存，真實 Google Sheets 題組驗收另見[題組驗收紀錄](驗收紀錄-題組-Google-Sheets-2026-11-25.zh-TW.md)。本段只補充後續結果，不修改上述 2026-11-17 驗收與階段紀錄。

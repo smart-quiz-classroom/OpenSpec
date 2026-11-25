@@ -6,7 +6,7 @@ Smart Quiz Classroom - OpenSpec Development
 
 ## 目前版本
 
-第一個 change：`build-classroom-quiz-mvp`。這是基本系統的開發版本，後續排行榜及學習分析另開 change。真實 Google Sheets 的匯入、兩組逐題作答、結果及原填空寫回已通過一次人工驗收，另通過不同題數與欄列位置的真實整合測試，目前任務勾選數為 42／44。9.4 的正式 Demo 排演與 9.5 的最終交付彙整，依使用者確認留待後續功能 changes 整合穩定後進行；目前可繼續規劃及實作後續 changes，change 尚未歸檔。
+目前版本由 `build-classroom-quiz-mvp` 基礎實作與已封存的 `add-question-groups` 組成。系統支援單題與題組／子題的動態匯入、整組提交、子題判答、逐題組公布、最終回顧及最快組別答案寫回；題組已完成真實 Google Sheets 端到端驗收。排行榜、學習分析、正式 Demo 排演與最終交付彙整仍留待後續 changes／整合階段。
 
 `main` 作為目前 MVP、測試回饋與開發交接的基礎，開發歷程見 [PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)。接手組員從更新後的 `main` 建立功能分支，負責後續新 change。
 
@@ -20,6 +20,8 @@ Smart Quiz Classroom - OpenSpec Development
 - [最小驗收及 Demo](docs/最小驗收與Demo.zh-TW.md)
 - [使用者測試回饋（2026-11-17）](docs/使用者測試回饋-2026-11-17.zh-TW.md)
 - [AI 協作紀錄索引](docs/AI協作紀錄.zh-TW.md)
+
+題組 change 已封存：[Change 內容](openspec/changes/archive/2026-11-25-add-question-groups/)／[真實 Google Sheets 驗收](docs/驗收紀錄-題組-Google-Sheets-2026-11-25.zh-TW.md)。
 
 ## 本機啟動（Windows）
 
@@ -74,3 +76,7 @@ openspec validate build-classroom-quiz-mvp --strict
 以已通過基本流程與真實 Sheets 驗收的 MVP 作為後續開發基礎，先共同討論使用者測試回饋，再把確認的改善與擴充拆成後續 changes 分工。每個 change 都要對照現有 MVP 與共同需求，寫清楚新增／修改的行為並完成相應驗收；排行榜與分析另須先共同定義計分政策與分析口徑。
 
 9.4、9.5 是專題最終展示及交付階段的工作，保留未完成，不作為啟動下一個 change 的前置條件。開發期間持續保存 AI 對話、驗收證據與分工紀錄，待各項功能整合穩定後再更新正式 Demo 腳本、完整排演及彙整最終交付。主規格同步、變更核對與歸檔依各 change 的實際狀態安排，保留分支與 PR 歷史。
+
+### 2026-11-25 後續補充
+
+`add-question-groups` 已完成並封存；詳見 [題組 Change 封存內容](openspec/changes/archive/2026-11-25-add-question-groups/) 與 [題組 Google Sheets 驗收紀錄](docs/驗收紀錄-題組-Google-Sheets-2026-11-25.zh-TW.md)。本段為後續狀態補充，不修改上方原始 MVP 階段紀錄。
