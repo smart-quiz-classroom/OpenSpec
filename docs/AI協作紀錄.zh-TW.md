@@ -22,5 +22,7 @@
 | 題組 change 實作 | 2026-11-23 至 11-24 | 接續 `add-question-groups`，完成題組／子題模型、動態解析、整組原子提交、子題判答、題組結果與動態匯出；修正教師即時題組表格、正確性摘要及公布後子題排序 |
 | 題組真實 Google Sheets 驗收 | 2026-11-25 | 使用指定可寫入分頁完成 4 個題組、6 個子題匯入；兩組整組提交、逐組公布、最終回顧、6 個子題匯出及寫入後回讀均通過；驗收紀錄見 [題組 Google Sheets 驗收](驗收紀錄-題組-Google-Sheets-2026-11-25.zh-TW.md) |
 | 主規格同步與封存 | 2026-11-25 | 將六份 delta specs 同步至 `openspec/specs/`，驗證 6 passed；`add-question-groups` 已封存至 `openspec/changes/archive/2026-11-25-add-question-groups/` |
+| `improve-classroom-ui-ux` 規劃與實作 | 2026-11-25 至 11-26 | 完成共用可收合側邊導覽、唯讀帳號頁、目前／歷史活動分頁、狀態與題型標籤、共用 toast、匯入確認 modal、原始 Google Sheet 連結，以及教師即時逐子題判答與最近公布結果區塊；六份 delta specs、design 與 20 項 tasks 均完成 |
+| `improve-classroom-ui-ux` 驗證與交付 | 2026-11-26 | 完成 Django 測試、`manage.py check`、OpenSpec validate，以及教師與學生桌面／窄版流程驗收；核對匯入取消不改動既有答案、公布前資訊隔離、toast 自動消失、導覽收合與既有活動流程未退化 |
 
 成員分工與後續 change 的負責人尚未指定；不在此虛構貢獻。積分排行榜、學習分析及 CSV 等仍可另開 change，先對齊共同行為，再以各自分支與 PR 合作。

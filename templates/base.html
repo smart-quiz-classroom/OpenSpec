@@ -1,7 +1,22 @@
 {% load static %}<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Smart Quiz Classroom{% endblock %}</title><link rel="stylesheet" href="{% static 'app.css' %}"></head>
-<body><header class="topbar"><a class="brand" href="{% url 'dashboard' %}"><span class="brand-icon">Q</span> Smart Quiz <span class="brand-light">Classroom</span></a>
-{% if user.is_authenticated %}<nav><span>{{ user }} · {{ user.get_role_display }}</span><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="quiet">登出</button></form></nav>{% endif %}</header>
-<main>{% for message in messages %}<div class="notice" role="status">{{ message }}</div>{% endfor %}{% block content %}{% endblock %}</main>
-<footer>Smart Quiz Classroom <span>課堂一起思考，每份回答都有位置。</span></footer>{% block scripts %}{% endblock %}</body></html>
+<body><div class="site-shell">
+<aside class="sidebar" id="site-sidebar" aria-label="網站導覽">
+<div class="sidebar-head"><a class="brand" href="{% url 'dashboard' %}" aria-label="Smart Quiz Classroom，活動總覽"><span class="brand-icon">Q</span><span class="sidebar-brand-label">Smart Quiz <span class="brand-light">Classroom</span></span></a><button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-controls="site-sidebar" aria-expanded="true" aria-label="收合側邊導覽"><span aria-hidden="true">←</span><span class="sidebar-toggle-label">收合</span></button></div>
+<nav class="sidebar-nav" aria-label="主要導覽">
+<a class="sidebar-link{% if request.resolver_match.url_name == 'dashboard' %} active{% endif %}" href="{% url 'dashboard' %}" aria-label="活動總覽"{% if request.resolver_match.url_name == 'dashboard' %} aria-current="page"{% endif %}><span class="sidebar-nav-icon" aria-hidden="true">活</span><span class="sidebar-label">活動總覽</span></a>
+<a class="sidebar-link{% if request.resolver_match.url_name == 'learning_analytics' %} active{% endif %}" href="{% url 'learning_analytics' %}" aria-label="學習分析"{% if request.resolver_match.url_name == 'learning_analytics' %} aria-current="page"{% endif %}><span class="sidebar-nav-icon" aria-hidden="true">析</span><span class="sidebar-label">學習分析</span></a>
+</nav>
+<div class="sidebar-bottom">
+{% if user.is_authenticated %}
+<a class="sidebar-account" href="{% url 'account' %}" aria-label="帳號資訊：{{ user }}"><span class="sidebar-account-icon" aria-hidden="true">帳</span><span class="sidebar-account-details"><strong>{{ user }}</strong><span>{{ user.get_role_display }} · 帳號資訊</span></span></a>
+{% else %}
+<a class="button secondary" href="{% url 'login' %}" aria-label="登入"><span class="sidebar-label">登入</span></a>
+{% endif %}
+</div>
+</aside>
+<div class="site-content">
+<main>{% include 'partials/toast.html' %}{% block content %}{% endblock %}</main>
+<footer>Smart Quiz Classroom <span>課堂一起思考，每份回答都有位置。</span></footer>
+</div></div>{% block overlay %}{% endblock %}<script src="{% static 'site.js' %}" defer></script>{% block scripts %}{% endblock %}</body></html>
