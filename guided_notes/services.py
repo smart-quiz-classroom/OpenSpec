@@ -44,6 +44,7 @@ def confirm_import(user, activity_id, document, mapping):
         activity.state_version += 1
         activity.save(update_fields=['state_version'])
         log(user, activity, 'notes.imported', summary=f'{len(checked)} 題')
+    return len(checked)
 
 
 def current_document(adapter, source):

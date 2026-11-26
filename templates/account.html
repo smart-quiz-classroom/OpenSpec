@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow">帳號</p><h1>帳號資訊</h1><p class="muted">目前登入帳號的唯讀資訊。</p></div></div>
+<section class="card account-details" aria-label="目前帳號資訊">
+<dl>
+<div><dt>使用者名稱</dt><dd>{{ user.username }}</dd></div>
+<div><dt>姓名</dt><dd>{{ user.get_full_name|default:'尚未設定' }}</dd></div>
+<div><dt>Email</dt><dd>{{ user.email|default:'尚未設定' }}</dd></div>
+<div><dt>角色</dt><dd>{{ user.get_role_display }}</dd></div>
+</dl>
+</section>
+<section class="account-actions" aria-label="帳號操作">
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="quiet" type="submit">登出</button></form>
+</section>
+{% endblock %}

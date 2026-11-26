@@ -65,7 +65,22 @@ def dashboard(request):
         if request.method != 'GET':
             raise PermissionDenied
         activities = Activity.objects.filter(participants__account=request.user)
-    return render(request, 'dashboard.html', {'activities': activities})
+    tab = 'history' if request.GET.get('tab') == 'history' else 'current'
+    if tab == 'history':
+        activities = activities.filter(state=Activity.State.FINISHED)
+    else:
+        activities = activities.exclude(state=Activity.State.FINISHED)
+    return render(request, 'dashboard.html', {'activities': activities, 'active_tab': tab})
+
+
+@login_required
+def account_info(request):
+    return render(request, 'account.html')
+
+
+@login_required
+def learning_analytics(request):
+    return render(request, 'analytics.html')
 
 
 @login_required
@@ -100,6 +115,9 @@ def prepare(request, activity_id):
         elif action == 'keys':
             save_keys(request.user, activity_id, {str(q.pk): request.POST.get(f'key_{q.pk}', '').splitlines()
                                                  for q in activity.questions.all()})
+            messages.success(request, '已儲存所有答案')
+        elif action == 'cancel_preview':
+            request.session.pop(session_key, None)
         elif action == 'preview':
             if activity.state != Activity.State.PREPARING:
                 raise QuizError('活動已開始，不能重新匯入。', 409)
@@ -124,9 +142,10 @@ def prepare(request, activity_id):
             preview = request.session.get(session_key)
             if not preview or request.POST.get('token') != preview['token']:
                 raise QuizError('匯入預覽已過期，請重新預覽。', 409)
-            confirm_import(request.user, activity_id, preview['document'], preview['mapping'])
+            imported_count = confirm_import(
+                request.user, activity_id, preview['document'], preview['mapping'])
             request.session.pop(session_key, None)
-            messages.success(request, '學習單已匯入，請設定每題標準答案；重新匯入會清除原答案設定。')
+            messages.success(request, f'已匯入 {imported_count} 題題目')
         else:
             raise QuizError('不支援的準備操作。')
         return redirect('prepare', activity_id=activity.pk)
@@ -139,7 +158,8 @@ def prepare(request, activity_id):
     return render(request, 'prepare.html', {'activity': activity, 'questions': questions,
         'members': activity.participants.select_related('account'),
         'accounts': Account.objects.filter(created_by=request.user, role=Account.Role.GROUP, is_active=True),
-        'preview': request.session.get(session_key), 'offline': offline_source(activity)})
+        'preview': request.session.get(session_key), 'offline': offline_source(activity),
+        'has_imported_source': hasattr(activity, 'source')})
 
 
 @login_required
@@ -191,8 +211,10 @@ def submit_answer(request, activity_id, question_id):
 def export_page(request, activity_id):
     activity = get_object_or_404(Activity, pk=activity_id)
     owner(request.user, activity)
+    offline = offline_source(activity)
+    source = activity.source if hasattr(activity, 'source') and not offline else None
     if request.method == 'POST':
-        if offline_source(activity):
+        if offline:
             raise QuizError('此活動使用離線示例，不能寫回 Google；請另建活動匯入真實 Sheets。', 409)
         if request.POST.get('action') == 'preview':
             attempt = preview_export(request.user, activity_id)
@@ -205,4 +227,4 @@ def export_page(request, activity_id):
     return render(request, 'export.html', {'activity': activity,
         'attempts': activity.exports.order_by('-created_at'),
         'no_answer': [q.number for q in activity.questions.all() if not q.submissions.exists()],
-        'offline': offline_source(activity)})
+        'offline': offline, 'source': source})

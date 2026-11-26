@@ -63,6 +63,77 @@ class QuizTests(TestCase):
         self.assertEqual(state['results'][0]['rows'][0]['correct_count'], 1)
         self.assertEqual(state['results'][0]['rows'][0]['total_count'], 2)
 
+    def test_teacher_sees_unannounced_group_correctness_but_students_do_not(self):
+        group_doc = json.loads((__import__('pathlib').Path(__file__).parent / 'fixtures' / 'group.json').read_text(encoding='utf-8'))
+        confirm_import(self.teacher, self.activity.pk, group_doc, discover(group_doc))
+        questions = list(self.activity.questions.all())
+        save_keys(self.teacher, self.activity.pk, {str(question.pk): ['CPU'] for question in questions})
+        advance(self.teacher, self.activity, 'start')
+        first = self.activity.questions.order_by('position').first()
+        advance(self.teacher, self.activity, 'open', first)
+        children = list(first.group.questions.order_by('sub_position'))
+        submit_group(self.b, self.activity.pk, first.pk,
+                     {str(children[0].pk): 'CPU', str(children[1].pk): 'wrong answer'},
+                     uuid.uuid4())
+
+        teacher_client = Client()
+        teacher_client.force_login(self.teacher)
+        teacher_response = teacher_client.get(reverse('state', args=[self.activity.pk]))
+        teacher_payload = teacher_response.json()
+        self.assertIn('rows', teacher_payload['current'])
+        submitted = next(row for row in teacher_payload['current']['rows'] if row['group'] == 'B 組')
+        self.assertTrue(submitted['submitted'])
+        self.assertEqual(
+            [submitted['answers'][str(child.pk)]['correct'] for child in children],
+            [True, False])
+        self.assertEqual(
+            [submitted['answers'][str(child.pk)]['answer'] for child in children],
+            ['CPU', 'wrong answer'])
+        unanswered = next(row for row in teacher_payload['current']['rows'] if row['group'] == 'A 組')
+        self.assertFalse(unanswered['submitted'])
+        self.assertEqual(unanswered['answers'], {})
+
+        student_client = Client()
+        student_client.force_login(self.a)
+        student_response = student_client.get(reverse('state', args=[self.activity.pk]))
+        student_payload = student_response.json()
+        self.assertNotIn('rows', student_payload['current'])
+        self.assertEqual(student_payload['current']['answers'], {})
+        self.assertNotIn('wrong answer', student_response.content.decode())
+        self.assertNotIn('"correct"', student_response.content.decode())
+        self.assertNotIn('CPU', student_response.content.decode())
+
+    def test_mixed_results_keep_group_answer_order_and_question_kinds(self):
+        group_doc = json.loads((__import__('pathlib').Path(__file__).parent / 'fixtures' / 'group.json').read_text(encoding='utf-8'))
+        confirm_import(self.teacher, self.activity.pk, group_doc, discover(group_doc))
+        questions = list(self.activity.questions.all())
+        keys = {str(question.pk): [f'標準答案{question.pk}'] for question in questions}
+        save_keys(self.teacher, self.activity.pk, keys)
+        advance(self.teacher, self.activity, 'start')
+        for group in self.activity.question_groups.all():
+            children = list(group.questions.order_by('sub_position'))
+            first = children[0]
+            advance(self.teacher, self.activity, 'open', first)
+            if len(children) > 1:
+                submit_group(self.a, self.activity.pk, first.pk,
+                    {str(child.pk): f'提交答案{child.pk}' for child in children}, uuid.uuid4())
+            else:
+                submit(self.a, self.activity.pk, first.pk, f'提交答案{first.pk}', uuid.uuid4())
+            advance(self.teacher, self.activity, 'close', first)
+
+        payload = snapshot(self.a, Activity.objects.get(pk=self.activity.pk))
+        group_results = [result for result in payload['results'] if result.get('kind') == 'group']
+        single_results = [result for result in payload['results'] if result.get('kind') == 'single']
+        self.assertTrue(group_results)
+        self.assertTrue(single_results)
+        group_result = group_results[0]
+        self.assertEqual(group_result['kind_label'], '題組')
+        self.assertEqual([child['sub_position'] for child in group_result['children']], [1, 2])
+        self.assertEqual([child['answers'] for child in group_result['children']],
+                         [[f'標準答案{child["id"]}'] for child in group_result['children']])
+        self.assertEqual(single_results[0]['kind_label'], '單題')
+        self.assertEqual(single_results[0]['answers'], [f'標準答案{single_results[0]["id"]}'])
+
     def send(self, user=None, answer='CPU', tick=100, identifier=None, question=None):
         return submit(user or self.a, self.activity.pk, (question or self.q).pk, answer,
                       identifier or uuid.uuid4(), clock=lambda: tick)
@@ -134,6 +205,28 @@ class QuizTests(TestCase):
         advance(self.teacher, self.activity, 'open', next_q)
         self.assertEqual(Submission.objects.count(), 1)
         self.assertEqual(snapshot(self.a, Activity.objects.get(pk=self.activity.pk))['results'][0]['rows'][0]['answer'], 'CPU')
+
+    def test_latest_revealed_result_remains_available_while_next_question_is_open(self):
+        self.start()
+        teacher_state = snapshot(self.teacher, Activity.objects.get(pk=self.activity.pk))
+        self.assertEqual(teacher_state['results'], [])
+        self.send()
+        advance(self.teacher, self.activity, 'close', self.q)
+        first_result_id = self.q.pk
+
+        next_question = self.activity.questions.order_by('position')[1]
+        advance(self.teacher, self.activity, 'open', next_question)
+        teacher_state = snapshot(self.teacher, Activity.objects.get(pk=self.activity.pk))
+        student_state = snapshot(self.a, Activity.objects.get(pk=self.activity.pk))
+        self.assertEqual(teacher_state['current']['id'], next_question.pk)
+        self.assertEqual(student_state['current']['id'], next_question.pk)
+        self.assertEqual([result['id'] for result in teacher_state['results']], [first_result_id])
+        self.assertEqual([result['id'] for result in student_state['results']], [first_result_id])
+
+        submit(self.a, self.activity.pk, next_question.pk, 'CPU', uuid.uuid4())
+        advance(self.teacher, self.activity, 'close', next_question)
+        all_results = snapshot(self.a, Activity.objects.get(pk=self.activity.pk))['results']
+        self.assertEqual([result['number'] for result in all_results], ['1', '2'])
 
     def test_double_open_stale_version_and_reopen(self):
         self.start()
@@ -250,6 +343,19 @@ class QuizTests(TestCase):
             self.assertEqual(teacher_client.get(reverse(name)).status_code, 200)
         for name in ['prepare', 'room', 'export']:
             self.assertEqual(teacher_client.get(reverse(name, args=[self.activity.pk])).status_code, 200)
+        teacher_room = teacher_client.get(reverse('room', args=[self.activity.pk]))
+        teacher_html = teacher_room.content.decode()
+        self.assertLess(teacher_html.index('class="card control-panel"'),
+                        teacher_html.index('class="card current-card"'))
+        self.assertLess(teacher_html.index('class="card current-card"'),
+                        teacher_html.index('id="latest-result"'))
+        self.assertLess(teacher_html.index('id="latest-result"'),
+                        teacher_html.index('id="results"'))
+        student = Client(); student.force_login(self.a)
+        student_room = student.get(reverse('room', args=[self.activity.pk]))
+        self.assertNotContains(student_room, 'control-panel')
+        self.assertContains(student_room, 'id="latest-result"')
+        self.assertContains(student_room, 'id="latest-result" class="card latest-result" aria-live="polite" hidden')
         self.start()
         self.send(answer='<script>alert(1)</script>')
         advance(self.teacher, self.activity, 'close', self.q)

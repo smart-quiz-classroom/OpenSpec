@@ -10,6 +10,35 @@
     if (className) el.className = className;
     return el;
   };
+  const questionTag = question => node(
+    'span', question.kind_label || '單題',
+    `question-tag ${question.kind === 'group' || question.kind_label === '題組' ? 'tag-group' : 'tag-single'}`
+  );
+  const questionHeading = question => {
+    const heading = node('h3');
+    heading.append(questionTag(question), node('span', `第 ${question.number} 題`));
+    return heading;
+  };
+  const resultCard = question => {
+    const card = node('article', null, 'card');
+    card.append(questionHeading(question));
+    if (question.state === 'NOT_RUN') card.append(node('p', '未進行', 'muted'));
+    else if (question.children) {
+      const answerBlock = node('div', null, 'key-answer-list');
+      answerBlock.append(node('strong', '標準答案'));
+      const answerList = node('ol');
+      question.children.forEach(child => {
+        answerList.append(node('li', `(${child.sub_position ?? child.number}) ${child.answers.join(' ／ ')}`));
+      });
+      answerBlock.append(answerList);
+      card.append(answerBlock);
+      card.append(groupTable(question.rows, question.children, true));
+    } else {
+      card.append(node('p', `標準答案：${question.answers.join(' ／ ')}`, 'key-answer'));
+      card.append(table(question.rows));
+    }
+    return card;
+  };
   const table = rows => {
     const wrapper = node('div', null, 'table-wrap'), grid = node('table');
     const head = node('tr');
@@ -18,16 +47,18 @@
     const body = node('tbody');
     rows.forEach(row => {
       const tr = node('tr');
-      [row.group, row.submitted ? row.answer : '未作答',
-        row.submitted ? (row.correct ? '答對' : '答錯') : '—',
+      const correctness = row.submitted ? (row.correct ? '答對' : '答錯') : '—';
+      [row.group, row.submitted ? row.answer : '未作答', correctness,
         row.rank === null ? '—' : `第 ${row.rank} 名`, row.time || '—'].forEach((value, index) => {
-          tr.append(node('td', value, index === 1 ? 'prewrap' : ''));
+          const className = index === 1 ? 'prewrap' :
+            index === 2 && row.submitted && !row.correct ? 'answer-wrong' : '';
+          tr.append(node('td', value, className));
         });
       body.append(tr);
     });
     grid.append(body); wrapper.append(grid); return wrapper;
   };
-  const groupTable = (rows, children, revealed) => {
+  const groupTable = (rows, children, showCorrectness) => {
     children = [...children].sort((a, b) => (a.sub_position ?? a.number) - (b.sub_position ?? b.number));
     const wrapper = node('div', null, 'table-wrap'), grid = node('table');
     const head = node('tr');
@@ -39,14 +70,24 @@
       const tr = node('tr'); tr.append(node('td', row.group));
       children.forEach(child => {
         const answer = row.answers?.[String(child.id)];
-        tr.append(node('td', row.submitted ? (answer?.answer ?? '') : '未作答', 'prewrap'));
+        const cell = node('td', null, 'prewrap');
+        if (!row.submitted) {
+          cell.textContent = '未作答';
+        } else {
+          cell.append(node('span', answer?.answer ?? ''));
+          if (showCorrectness && answer) {
+            cell.append(node('small', answer.correct ? '答對' : '答錯',
+              answer.correct ? 'answer-correctness' : 'answer-correctness answer-wrong'));
+          }
+        }
+        tr.append(cell);
       });
       const answers = row.answers || {};
       const correctCount = Number.isFinite(row.correct_count)
         ? row.correct_count
         : children.reduce((count, child) => count + (answers[String(child.id)]?.correct ? 1 : 0), 0);
       const totalCount = Number.isFinite(row.total_count) ? row.total_count : children.length;
-      const correctness = row.submitted && revealed ? `${correctCount}/${totalCount}` : '—';
+      const correctness = row.submitted && showCorrectness ? `${correctCount}/${totalCount}` : '—';
       tr.append(node('td', correctness));
       tr.append(node('td', row.rank === null ? '—' : `第 ${row.rank} 名`));
       tr.append(node('td', row.time || '—'));
@@ -68,7 +109,10 @@
     if (next.version < version) return;
     const changed = next.version !== version;
     state = next; version = next.version;
-    document.getElementById('phase').textContent = state.state_label;
+    const phase = document.getElementById('phase');
+    phase.textContent = state.state_label;
+    phase.classList.remove('state-preparing', 'state-running', 'state-finished');
+    phase.classList.add(`state-${state.state.toLowerCase()}`);
     document.getElementById('results-title').textContent = state.state === 'FINISHED' ? '整場活動 · 全部題目回顧' : '已公布的題目';
     if (state.teacher && changed) {
       const controls = document.getElementById('controls'); controls.replaceChildren();
@@ -82,14 +126,19 @@
     }
     const current = state.current;
     document.getElementById('current-label').textContent = current ? '現在作答' : '課堂狀態';
-    document.getElementById('current-title').textContent = current ? `${current.kind_label || '單題'} · 第 ${current.number} 題` :
-      state.state === 'FINISHED' ? '本場活動已結束' : state.state === 'PREPARING' ? '等待教師開始活動' : '等待教師開放下一題';
+    const currentTitle = document.getElementById('current-title');
+    if (current) {
+      currentTitle.replaceChildren(questionTag(current), node('span', `第 ${current.number} 題`));
+    } else {
+      currentTitle.textContent = state.state === 'FINISHED' ? '本場活動已結束' :
+        state.state === 'PREPARING' ? '等待教師開始活動' : '等待教師開放下一題';
+    }
     document.getElementById('current-note').textContent = current ?
       (state.teacher ? '各組作答狀況僅教師可見。' : '以本組答案提交；題目結束後一起看結果。') : '已公布題目的結果保留在下方。';
     const live = document.getElementById('live-rows');
     live.replaceChildren();
     if (state.teacher && current) {
-      live.append(current.children?.length > 1 ? groupTable(current.rows, current.children, false) : table(current.rows));
+      live.append(current.children?.length > 1 ? groupTable(current.rows, current.children, true) : table(current.rows));
     }
     if (!state.teacher) {
       const form = document.getElementById('answer-form'), answer = document.getElementById('answer');
@@ -131,25 +180,15 @@
       form.hidden = !current;
       if (current?.submitted) document.getElementById('answer-status').textContent = '✓ 本組答案已保存，等待教師公布結果。';
     }
+    const latest = document.getElementById('latest-result'); latest.replaceChildren();
+    if (state.results.length) {
+      latest.hidden = false;
+      latest.append(node('h2', '最近公布結果'));
+      latest.append(resultCard(state.results[state.results.length - 1]));
+    } else latest.hidden = true;
     const results = document.getElementById('results'); results.replaceChildren();
     if (!state.results.length) results.append(node('div', '題目結束後，結果會出現在這裡。', 'empty card'));
-    state.results.forEach(question => {
-      const card = node('article', null, 'card');
-      card.append(node('h3', `${question.kind_label || '單題'} · 第 ${question.number} 題`));
-      if (question.state === 'NOT_RUN') card.append(node('p', '未進行', 'muted'));
-      else if (question.children) {
-        card.append(node('p', '標準答案:', 'key-answer'));
-        question.children.forEach(child => {
-          card.append(node('div', `(${child.sub_position ?? child.number}) ${child.answers.join(' ／ ')}`, 'key-answer'));
-        });
-        card.append(groupTable(question.rows, question.children, true));
-      }
-      else {
-        card.append(node('p', `標準答案：${question.answers.join(' ／ ')}`, 'key-answer'));
-        card.append(table(question.rows));
-      }
-      results.append(card);
-    });
+    state.results.forEach(question => results.append(resultCard(question)));
   }
   async function refresh() {
     const response = await fetch(config.dataset.stateUrl, {headers: {'Accept': 'application/json'}, cache: 'no-store'});
