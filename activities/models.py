@@ -50,7 +50,6 @@ class QuestionGroup(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['activity', 'number'], name='unique_activity_question_group_number'),
             models.UniqueConstraint(fields=['activity', 'position'], name='unique_activity_question_group_position'),
-            models.UniqueConstraint(condition=models.Q(state='OPEN'), fields=['activity'], name='one_open_question_group'),
         ]
 
 

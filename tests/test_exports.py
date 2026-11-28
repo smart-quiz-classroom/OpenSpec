@@ -17,7 +17,6 @@ class ExportTests(TestCase):
         self.adapter = MemorySheets(self.doc)
         self.q = self.activity.questions.first()
         advance(self.teacher, self.activity, 'start')
-        advance(self.teacher, self.activity, 'open', self.q)
 
     def answer(self, user, text, tick, question=None):
         return submit(user, self.activity.pk, (question or self.q).pk, text, uuid.uuid4(), clock=lambda:tick)
@@ -85,9 +84,7 @@ class ExportTests(TestCase):
 
     def test_mixed_remote_content_requires_review(self):
         self.answer(self.a, 'one', 100)
-        advance(self.teacher, self.activity, 'close', self.q)
         second = self.activity.questions.all()[1]
-        advance(self.teacher, self.activity, 'open', second)
         self.answer(self.a, 'two', 200, second)
         self.finish()
         attempt = preview_export(self.teacher, self.activity.pk, self.adapter)

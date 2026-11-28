@@ -106,29 +106,8 @@ def transition(user, activity_id, action, version, question_id=None):
             if missing:
                 raise QuizError('尚缺標準答案：' + '、'.join(missing))
             activity.state, activity.started_at = Activity.State.RUNNING, now
-        elif action == 'open':
-            if activity.state != Activity.State.RUNNING or activity.question_groups.filter(state=Question.State.OPEN).exists():
-                raise QuizError('活動未進行或仍有題目作答中。', 409)
-            question = activity.questions.select_related('group').filter(pk=question_id, state=Question.State.PENDING).first()
-            group = question.group if question else None
-            if not group or group.state != Question.State.PENDING:
-                raise QuizError('請依順序開放下一題，已公布題目不能重開。', 409)
-            next_group = activity.question_groups.filter(state=Question.State.PENDING).first()
-            if group.pk != next_group.pk:
-                raise QuizError('請依順序開放下一題，已公布題目不能重開。', 409)
-            group.state, group.opened_at = Question.State.OPEN, now
-            group.save(update_fields=['state', 'opened_at'])
-            activity.questions.filter(group=group).update(state=Question.State.OPEN, opened_at=now)
-        elif action == 'close':
-            if activity.state != Activity.State.RUNNING:
-                raise QuizError('活動未進行。', 409)
-            question = activity.questions.select_related('group').filter(pk=question_id).first()
-            group = question.group if question else None
-            if not group or group.state != Question.State.OPEN:
-                raise QuizError('此題未開放或已結束。', 409)
-            group.state, group.closed_at = Question.State.REVEALED, now
-            group.save(update_fields=['state', 'closed_at'])
-            activity.questions.filter(group=group).update(state=Question.State.REVEALED, closed_at=now)
+            activity.question_groups.update(state=Question.State.OPEN, opened_at=now, closed_at=None)
+            activity.questions.update(state=Question.State.OPEN, opened_at=now, closed_at=None)
         elif action == 'finish':
             if activity.state != Activity.State.RUNNING:
                 raise QuizError('僅進行中的活動可結束。', 409)
@@ -138,7 +117,7 @@ def transition(user, activity_id, action, version, question_id=None):
             activity.questions.filter(state=Question.State.PENDING).update(state=Question.State.NOT_RUN)
             activity.state, activity.finished_at = Activity.State.FINISHED, now
         else:
-            raise QuizError('不支援的操作。')
+            raise QuizError('活動開始後所有題目已同時開放，僅能結束整場活動。', 409)
         activity.state_version += 1
         activity.save()
         log(user, activity, f'activity.{action}', summary=f'版本 {activity.state_version}')
