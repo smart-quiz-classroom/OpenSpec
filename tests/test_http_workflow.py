@@ -287,15 +287,13 @@ class HttpWorkflowTests(TestCase):
             self.assertEqual(t.post(reverse('control',args=[activity.pk,action]),data).status_code,302)
         control('start')
         for question in questions:
-            control('open',question)
             for client, answer in [(ca,'wrong-first'),(cb,'test-key')]:
                 response=client.post(reverse('submit',args=[activity.pk,question.pk]),
                     json.dumps({'answer':answer,'request_id':str(uuid.uuid4())}),content_type='application/json')
                 self.assertEqual(response.status_code,200)
-            self.assertNotIn('rows',ca.get(state_url).json()['current'])
-            control('close',question)
+            self.assertNotIn('rows',ca.get(state_url).json()['questions'][0])
         control('finish')
-        final=ca.get(state_url).json()
+        final=t.get(state_url).json()
         self.assertEqual(len(final['results']),2)
         self.assertEqual(final['results'][0]['rows'][0]['rank'],1)
         with patch('guided_notes.services.GoogleSheets',return_value=adapter):

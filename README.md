@@ -2,11 +2,11 @@
 
 Smart Quiz Classroom - OpenSpec Development
 
-以 Django 實作課堂分組簡答搶答：教師匯入學習單並設定答案，逐題開放及公布，最後回顧並把最快組別的答案寫回原 Google Sheets。
+以 Django 實作課堂分組簡答搶答：教師匯入學習單並設定答案，開始活動後讓各組任意選題並行作答，結束活動時一次公布結果，最後回顧並把最快組別的答案寫回原 Google Sheets。
 
 ## 目前版本
 
-目前版本由 `build-classroom-quiz-mvp` 基礎實作與已封存的 `add-question-groups` 組成。系統支援單題與題組／子題的動態匯入、整組提交、子題判答、逐題組公布、最終回顧及最快組別答案寫回；題組已完成真實 Google Sheets 端到端驗收。排行榜、學習分析、正式 Demo 排演與最終交付彙整仍留待後續 changes／整合階段。
+目前版本由 `build-classroom-quiz-mvp` 基礎實作、已封存的 `add-question-groups`，以及已完成的 `optimize-buzzer-activity-flow` 組成。系統支援單題與題組／子題的動態匯入、題目敘述快照、整組提交、子題判答、全題同步搶答、題組跳轉與狀態顏色、整場公布、最終回顧及最快組別答案寫回；題組與活動流程均已完成真實 Google Sheets 端到端驗收。排行榜、學習分析、正式 Demo 排演與最終交付彙整仍留待後續 changes／整合階段。
 
 `main` 作為目前 MVP、測試回饋與開發交接的基礎，開發歷程見 [PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)。接手組員從更新後的 `main` 建立功能分支，負責後續新 change。
 
@@ -20,6 +20,7 @@ Smart Quiz Classroom - OpenSpec Development
 - [最小驗收及 Demo](docs/最小驗收與Demo.zh-TW.md)
 - [使用者測試回饋（2026-11-17）](docs/使用者測試回饋-2026-11-17.zh-TW.md)
 - [AI 協作紀錄索引](docs/AI協作紀錄.zh-TW.md)
+- [活動流程優化 Change](openspec/changes/optimize-buzzer-activity-flow/)
 
 題組 change 已封存：[Change 內容](openspec/changes/archive/2026-11-25-add-question-groups/)／[真實 Google Sheets 驗收](docs/驗收紀錄-題組-Google-Sheets-2026-11-25.zh-TW.md)。
 
@@ -48,7 +49,7 @@ Smart Quiz Classroom - OpenSpec Development
 1. 教師登入，建立具名稱的活動，建立每組唯一代表帳號並加入名單。
 2. 在準備頁輸入 Google Sheets 連結／ID 及分頁 gid，預覽題組、子題、題數與作答格後確認匯入。重新匯入會清除本場原題組、子題及答案設定，僅準備階段可執行。
 3. 每題填入標準答案；多個可接受寫法一行一個，全部儲存後進入控制台。
-4. 「開始活動」後設定固定；教師依序開題、結束本題並公布，再開放下一題。題組作答期間教師可逐組查看各子題答案與正確性，未提交的組別／子題標示「未作答」；學生在公布前看不到其他組答案、正確性或作答狀況。可提早結束整場，剩餘題目標示未進行。
+4. 「開始活動」後設定固定，全部題組同步開放；教師與學生可從右側可拖曳、可收合的「題目跳轉」面板任意選題。學生成功提交後該題組鎖定，面板在公布前顯示藍色；整場「結束活動」後一次公布所有結果，綠色代表全對、紅色代表有錯、灰色代表未作答。教師可查看各組各子題答案與正確性，學生在公布前看不到其他組答案、正確性或作答狀況。
 5. 學生在獨立瀏覽器／設定檔登入代表帳號，每個單題或題組只能成功提交一次；題組必須一次完成全部子題。重整後維持已提交，不能改答。
 6. 每題公布後，最近公布結果會顯示在目前作答區下方；所有已公布結果仍保留在頁面下方供完整回顧。整場結束後可回顧所有題目。未作答無答案或速度名次，與答錯不同。
 7. 教師進入匯出頁，預覽每題最快組別原始答案，再明確執行寫回。最快但答錯仍匯出；最快並列時同一格分行保存各並列組名與答案。
@@ -71,6 +72,7 @@ Smart Quiz Classroom - OpenSpec Development
 .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 .\.venv\Scripts\python.exe manage.py test tests
 openspec validate build-classroom-quiz-mvp --strict
+openspec validate optimize-buzzer-activity-flow --strict
 ```
 
 測試包含提供單題／題組結構、不同題數與行列、角色與活動隔離、一次提交、多連線競態、結束邊界、重送、規範化判答、保密、並列名次、最快答錯匯出、來源變動及未知寫入結果的安全恢復。MemorySheets 及 mock 只驗證邏輯，不代表已連接真實 Google。
@@ -84,3 +86,7 @@ openspec validate build-classroom-quiz-mvp --strict
 ### 2026-11-25 後續補充
 
 `add-question-groups` 已完成並封存；詳見 [題組 Change 封存內容](openspec/changes/archive/2026-11-25-add-question-groups/) 與 [題組 Google Sheets 驗收紀錄](docs/驗收紀錄-題組-Google-Sheets-2026-11-25.zh-TW.md)。本段為後續狀態補充，不修改上方原始 MVP 階段紀錄。
+
+### 2026-11-28 活動流程優化
+
+`optimize-buzzer-activity-flow` 已完成實作與驗收：開始活動後全部題組同步開放，學生可任意選題並提交；結束活動時一次停止提交並公布所有題組結果。題目敘述會從 Google Sheets 匯入快照並顯示在準備頁、教師頁與學生頁；跳轉面板以藍／綠／紅／灰區分已提交未公布、全對、有錯與未作答。詳見 [Change 內容](openspec/changes/optimize-buzzer-activity-flow/) 與 [Google Sheets／瀏覽器驗收紀錄](docs/驗收紀錄-優化活動流程-Google-Sheets-2026-11-28.zh-TW.md)。

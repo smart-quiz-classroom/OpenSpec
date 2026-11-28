@@ -14,7 +14,6 @@ class ConcurrencyTests(TransactionTestCase):
         self.teacher, _, self.a, self.b, self.activity, _, _, _ = build_quiz(1)
         self.q = self.activity.questions.first()
         advance(self.teacher, self.activity, 'start')
-        advance(self.teacher, self.activity, 'open', self.q)
 
     def test_two_connections_same_group_accept_at_most_once(self):
         gate = threading.Barrier(2)
@@ -50,7 +49,7 @@ class ConcurrencyTests(TransactionTestCase):
             close_old_connections()
             try:
                 closing.set()
-                return advance(self.teacher, self.activity, 'close', self.q)
+                return advance(self.teacher, self.activity, 'finish')
             finally:
                 connections.close_all()
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -65,7 +64,7 @@ class ConcurrencyTests(TransactionTestCase):
         self.assertEqual(self.q.submissions.count(), 1)
 
     def test_close_completed_before_new_request(self):
-        advance(self.teacher, self.activity, 'close', self.q)
+        advance(self.teacher, self.activity, 'finish')
         with self.assertRaises(QuizError):
             submit(self.b, self.activity.pk, self.q.pk, 'CPU', uuid.uuid4())
         self.assertFalse(Submission.objects.exists())
