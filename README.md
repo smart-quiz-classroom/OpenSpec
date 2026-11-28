@@ -6,7 +6,7 @@ Smart Quiz Classroom - OpenSpec Development
 
 ## 目前版本
 
-目前版本由 `build-classroom-quiz-mvp` 基礎實作、已封存的 `add-question-groups`，以及已完成的 `optimize-buzzer-activity-flow` 組成。系統支援單題與題組／子題的動態匯入、題目敘述快照、整組提交、子題判答、全題同步搶答、題組跳轉與狀態顏色、整場公布、最終回顧及最快組別答案寫回；題組與活動流程均已完成真實 Google Sheets 端到端驗收。排行榜、學習分析、正式 Demo 排演與最終交付彙整仍留待後續 changes／整合階段。
+目前版本由 `build-classroom-quiz-mvp` 基礎實作、已封存的 `add-question-groups`、`optimize-buzzer-activity-flow` 與 `add-scoring-leaderboards` 組成。系統支援單題與題組／子題的動態匯入、題目敘述快照、整組提交、子題判答、全題同步搶答、題組跳轉與狀態顏色、整場公布、最終回顧、積分排行榜及最快組別答案寫回；題組與活動流程均已完成真實 Google Sheets 端到端驗收。學習分析、正式 Demo 排演與最終交付彙整仍留待後續整合階段。
 
 `main` 作為目前 MVP、測試回饋與開發交接的基礎，開發歷程見 [PR #1](https://github.com/smart-quiz-classroom/OpenSpec/pull/1)。接手組員從更新後的 `main` 建立功能分支，負責後續新 change。
 
@@ -21,6 +21,7 @@ Smart Quiz Classroom - OpenSpec Development
 - [使用者測試回饋（2026-11-17）](docs/使用者測試回饋-2026-11-17.zh-TW.md)
 - [AI 協作紀錄索引](docs/AI協作紀錄.zh-TW.md)
 - [活動流程優化 Change](openspec/changes/optimize-buzzer-activity-flow/)
+- [積分排行榜 Change 封存內容](openspec/changes/archive/2026-11-29-add-scoring-leaderboards/)
 
 題組 change 已封存：[Change 內容](openspec/changes/archive/2026-11-25-add-question-groups/)／[真實 Google Sheets 驗收](docs/驗收紀錄-題組-Google-Sheets-2026-11-25.zh-TW.md)。
 
@@ -54,7 +55,7 @@ Smart Quiz Classroom - OpenSpec Development
 6. 每題公布後，最近公布結果會顯示在目前作答區下方；所有已公布結果仍保留在頁面下方供完整回顧。整場結束後可回顧所有題目。未作答無答案或速度名次，與答錯不同。
 7. 教師進入匯出頁，預覽每題最快組別原始答案，再明確執行寫回。最快但答錯仍匯出；最快並列時同一格分行保存各並列組名與答案。
 
-比對規則採 NFKC、去除前後空白、忽略大小寫的完全比對，不猜同義詞、不忽略內部空白或標點。速度順位與正確性分開；P0 沒有合併總分。
+比對規則採 NFKC、去除前後空白、忽略大小寫的完全比對，不猜同義詞、不忽略內部空白或標點。速度順位與正確性分開；答錯仍顯示原速度順位但不進入計分順位。答對的單題或全對的題組依答對者速度順位前 3 名取得 3／2／1 分；並列採競賽排名順延。公布後顯示各題積分排行榜及所有已公布題目的活動總積分排行榜。
 
 ### 環境與執行限制
 
@@ -73,13 +74,14 @@ Smart Quiz Classroom - OpenSpec Development
 .\.venv\Scripts\python.exe manage.py test tests
 openspec validate build-classroom-quiz-mvp --strict
 openspec validate optimize-buzzer-activity-flow --strict
+openspec validate add-scoring-leaderboards --strict
 ```
 
 測試包含提供單題／題組結構、不同題數與行列、角色與活動隔離、一次提交、多連線競態、結束邊界、重送、規範化判答、保密、並列名次、最快答錯匯出、來源變動及未知寫入結果的安全恢復。MemorySheets 及 mock 只驗證邏輯，不代表已連接真實 Google。
 
 ## 後續分工
 
-以已通過基本流程與真實 Sheets 驗收的 MVP 作為後續開發基礎，先共同討論使用者測試回饋，再把確認的改善與擴充拆成後續 changes 分工。每個 change 都要對照現有 MVP 與共同需求，寫清楚新增／修改的行為並完成相應驗收；排行榜與分析另須先共同定義計分政策與分析口徑。
+以已通過基本流程與真實 Sheets 驗收的 MVP 作為後續開發基礎，先共同討論使用者測試回饋，再把確認的改善與擴充拆成後續 changes 分工。每個 change 都要對照現有 MVP 與共同需求，寫清楚新增／修改的行為並完成相應驗收；積分政策已由 `add-scoring-leaderboards` 落實，學習分析仍須先共同定義分析口徑。
 
 9.4、9.5 是專題最終展示及交付階段的工作，保留未完成，不作為啟動下一個 change 的前置條件。開發期間持續保存 AI 對話、驗收證據與分工紀錄，待各項功能整合穩定後再更新正式 Demo 腳本、完整排演及彙整最終交付。主規格同步、變更核對與歸檔依各 change 的實際狀態安排，保留分支與 PR 歷史。
 
@@ -90,3 +92,7 @@ openspec validate optimize-buzzer-activity-flow --strict
 ### 2026-11-28 活動流程優化
 
 `optimize-buzzer-activity-flow` 已完成實作與驗收：開始活動後全部題組同步開放，學生可任意選題並提交；結束活動時一次停止提交並公布所有題組結果。題目敘述會從 Google Sheets 匯入快照並顯示在準備頁、教師頁與學生頁；跳轉面板以藍／綠／紅／灰區分已提交未公布、全對、有錯與未作答。詳見 [Change 內容](openspec/changes/optimize-buzzer-activity-flow/) 與 [Google Sheets／瀏覽器驗收紀錄](docs/驗收紀錄-優化活動流程-Google-Sheets-2026-11-28.zh-TW.md)。
+
+### 2026-11-29 積分排行榜
+
+`add-scoring-leaderboards` 已完成實作、測試、主規格同步與封存。公布後會顯示各題積分排行榜及活動總積分排行榜；只有答對者（題組須全對）依答對者速度順位前 3 名取得 3／2／1 分，答錯者保留原速度順位但得 0 分。排行榜支援題號切換、並列排名、正確性文字標示及計分方式 tooltip；完整測試共 63 項通過。詳見 [Change 封存內容](openspec/changes/archive/2026-11-29-add-scoring-leaderboards/)。

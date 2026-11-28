@@ -246,6 +246,25 @@ class QuizTests(TestCase):
         self.send(user=d, tick=102)
         self.assertEqual([r['rank'] for r in rows_for(self.q, self.activity.participants.all())], [1, 2, 2, 4])
 
+    def test_scoring_rank_excludes_wrong_answers_but_keeps_speed_rank(self):
+        self.start()
+        self.send(answer='wrong', tick=100)
+        self.send(user=self.b, tick=101)
+        c = Account.objects.create_user('c-score')
+        from activities.models import ActivityParticipation
+        ActivityParticipation.objects.create(activity=self.activity, account=c, group_name='C 組', position=3)
+        self.send(user=c, tick=102)
+        rows = rows_for(self.q, self.activity.participants.all())
+        self.assertEqual([(row['rank'], row['scoring_rank'], row['score']) for row in rows],
+                         [(1, None, 0), (2, 1, 3), (3, 2, 2)])
+        advance(self.teacher, self.activity, 'finish')
+        state = snapshot(self.teacher, self.activity)
+        self.assertEqual([(row['rank'], row['scoring_rank'], row['score']) for row in state['results'][0]['rows']],
+                         [(1, None, 0), (2, 1, 3), (3, 2, 2)])
+        self.assertEqual([row['group'] for row in state['results'][0]['score_rows']], ['B 組', 'C 組', 'A 組'])
+        self.assertEqual([(row['rank'], row['group'], row['total_score']) for row in state['total_leaderboard']],
+                         [(1, 'B 組', 3), (2, 'C 組', 2), (3, 'A 組', 0)])
+
     def test_clock_rollback_does_not_spend_attempt(self):
         self.start()
         self.send(tick=100)
@@ -341,6 +360,7 @@ class QuizTests(TestCase):
         self.assertNotContains(student_room, 'control-panel')
         self.assertContains(student_room, 'id="latest-result"')
         self.assertContains(student_room, 'id="latest-result" class="card latest-result" aria-live="polite" hidden')
+        self.assertContains(student_room, 'id="scoreboard"')
         self.start()
         self.send(answer='<script>alert(1)</script>')
         advance(self.teacher, self.activity, 'finish')

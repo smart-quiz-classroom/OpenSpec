@@ -3,7 +3,7 @@
   const config = document.getElementById('room-config');
   const csrf = document.querySelector('#csrf-holder input')?.value;
   const initial = JSON.parse(document.getElementById('initial-state').textContent);
-  let state = initial, version = -1, busy = new Set(), composing = false, pendingRender = null;
+  let state = initial, version = -1, busy = new Set(), composing = false, pendingRender = null, selectedScoreQuestionId = null;
   const node = (tag, text, cls) => { const el = document.createElement(tag); if (text !== undefined && text !== null) el.textContent = String(text); if (cls) el.className = cls; return el; };
   const label = q => `${q.kind_label || '單題'} · 第 ${q.number} 題`;
   const statusText = s => ({pending: '尚未作答', submitted: '已作答', correct: '完全正確', incorrect: '有答錯', unanswered: '未作答'}[s] || '');
@@ -12,12 +12,45 @@
     (children ? ['組別', ...children.map(c => `回答 (${c.sub_position})`), '正確性', '速度順位', '提交時間（UTC）'] : ['組別', '回答', '正確性', '速度順位', '提交時間（UTC）']).forEach(x => head.append(node('th', x)));
     table.append(node('thead')); table.firstChild.append(head); const body = node('tbody');
     rows.forEach(row => { const tr = node('tr'); tr.append(node('td', row.group));
-      if (children) children.forEach(c => { const cell = node('td', null, 'prewrap'); const a = row.answers?.[String(c.id)]; cell.textContent = row.submitted ? (a?.answer || '') : '未作答'; tr.append(cell); });
-      else tr.append(node('td', row.submitted ? row.answer : '未作答', 'prewrap'));
-      const correct = children ? (row.submitted ? `${row.correct_count}/${row.total_count}` : '—') : (row.submitted ? (row.correct ? '答對' : '答錯') : '—');
+      if (children) children.forEach(c => { const cell = node('td', null, 'prewrap'); const a = row.answers?.[String(c.id)]; cell.append(node('span', row.submitted ? (a?.answer || '') : '未作答')); if (row.submitted && a) cell.append(node('span', a.correct ? ' O 正確' : ' X 錯誤', a.correct ? 'answer-correctness' : 'answer-wrong')); tr.append(cell); });
+      else { const cell = node('td', null, 'prewrap'); cell.append(node('span', row.submitted ? row.answer : '未作答')); if (row.submitted) cell.append(node('span', row.correct ? ' O 正確' : ' X 錯誤', row.correct ? 'answer-correctness' : 'answer-wrong')); tr.append(cell); }
+      const correct = children ? (row.submitted ? `${row.correct_count}/${row.total_count}` : '—') : (row.submitted ? (row.correctness || (row.correct ? 'O 正確' : 'X 錯誤')) : '—');
       tr.append(node('td', correct), node('td', row.rank == null ? '—' : `第 ${row.rank} 名`), node('td', row.time || '—')); body.append(tr); });
     table.append(body); wrap.append(table); return wrap;
   };
+  const scoreTable = rows => {
+    const wrap = node('div', null, 'table-wrap'), tbl = node('table'), head = node('tr');
+    ['排名', '組別', '正確性', '速度順位', '積分'].forEach(x => head.append(node('th', x)));
+    const thead = node('thead'); thead.append(head); tbl.append(thead);
+    const body = node('tbody'); rows.forEach(row => {
+      const tr = node('tr');
+      const correct = row.correctness || (row.submitted ? (row.correct ? 'O 正確' : 'X 錯誤') : '未作答');
+      tr.append(node('td', row.scoring_rank == null ? '—' : `第 ${row.scoring_rank} 名`), node('td', row.group), node('td', correct, row.correct === false ? 'answer-wrong' : 'answer-correctness'), node('td', row.rank == null ? '—' : `第 ${row.rank} 名`), node('td', `${row.score || 0} 分`)); body.append(tr);
+    });
+    tbl.append(body); wrap.append(tbl); return wrap;
+  };
+  const totalTable = rows => {
+    const wrap = node('div', null, 'table-wrap'), tbl = node('table'), head = node('tr');
+    ['排名', '組別', '總積分'].forEach(x => head.append(node('th', x)));
+    const thead = node('thead'); thead.append(head); tbl.append(thead);
+    const body = node('tbody'); rows.forEach(row => { const tr = node('tr'); tr.append(node('td', `第 ${row.rank} 名`), node('td', row.group), node('td', `${row.total_score} 分`)); body.append(tr); });
+    tbl.append(body); wrap.append(tbl); return wrap;
+  };
+  function renderScoreboard() {
+    const box = document.getElementById('scoreboard');
+    const published = state.questions.filter(q => q.state === 'REVEALED' || q.state === 'NOT_RUN');
+    if (!published.length) { box.hidden = true; box.replaceChildren(); return; }
+    box.hidden = false; box.replaceChildren();
+    const title = node('div', null, 'section-title'); title.append(node('h2', '積分排行榜'));
+    const help = node('button', '?', 'tooltip-trigger'); help.type = 'button'; help.setAttribute('aria-label', '查看計分方式'); help.title = state.scoring_tooltip || ''; title.append(help); box.append(title);
+    box.append(node('h3', '活動總積分排行榜')); box.append(totalTable(state.total_leaderboard || []));
+    const chooser = node('div', null, 'score-question-picker'); chooser.append(node('strong', '各題積分排行榜'));
+    const selected = published.find(q => String(q.group_id) === String(selectedScoreQuestionId)) || published[0];
+    selectedScoreQuestionId = selected.group_id;
+    const detail = node('div', null, 'score-question-detail');
+    published.forEach(q => { const button = node('button', q.number, 'quiet score-question-button'); button.type = 'button'; button.title = `查看第 ${q.number} 題排行榜`; if (String(q.group_id) === String(selected.group_id)) button.classList.add('active'); button.addEventListener('click', () => { selectedScoreQuestionId = q.group_id; [...chooser.querySelectorAll('button')].forEach(item => item.classList.remove('active')); button.classList.add('active'); detail.replaceChildren(node('h3', `第 ${q.number} 題積分排行榜`), scoreTable(q.score_rows || q.rows || [])); }); chooser.append(button); });
+    box.append(chooser); detail.append(node('h3', `第 ${selected.number} 題積分排行榜`), scoreTable(selected.score_rows || selected.rows || [])); box.append(detail);
+  }
   function renderControls() {
     const controls = document.getElementById('controls'); if (!state.teacher) return; controls.replaceChildren();
     if (state.state === 'PREPARING') { const form = node('form'); form.method = 'post'; form.action = `/activities/${state.id}/control/start/`; form.append(node('input')); form.firstChild.type = 'hidden'; form.firstChild.name = 'csrfmiddlewaretoken'; form.firstChild.value = csrf; const v = node('input'); v.type = 'hidden'; v.name = 'version'; v.value = state.version; form.append(v, node('button', '開始活動', 'primary')); controls.append(form); }
@@ -66,7 +99,7 @@
       end: document.activeElement.selectionEnd,
     } : null;
     state = next; version = next.version;
-    const phase = document.getElementById('phase'); phase.textContent = state.state_label; phase.className = `badge state-${state.state.toLowerCase()}`; renderControls();
+    const phase = document.getElementById('phase'); phase.textContent = state.state_label; phase.className = `badge state-${state.state.toLowerCase()}`; renderControls(); renderScoreboard();
     if (activityStarted) showToast('活動已開始，可以開始作答');
     if (activityFinished) showToast('活動已結束，作答已停止');
     const hasStudentInputs = document.querySelector('#question-list .question-answer-form textarea');

@@ -25,5 +25,6 @@
 | `improve-classroom-ui-ux` 規劃與實作 | 2026-11-25 至 11-26 | 完成共用可收合側邊導覽、唯讀帳號頁、目前／歷史活動分頁、狀態與題型標籤、共用 toast、匯入確認 modal、原始 Google Sheet 連結，以及教師即時逐子題判答與最近公布結果區塊；六份 delta specs、design 與 20 項 tasks 均完成 |
 | `improve-classroom-ui-ux` 驗證與交付 | 2026-11-26 | 完成 Django 測試、`manage.py check`、OpenSpec validate，以及教師與學生桌面／窄版流程驗收；核對匯入取消不改動既有答案、公布前資訊隔離、toast 自動消失、導覽收合與既有活動流程未退化 |
 | `optimize-buzzer-activity-flow` 實作與驗收 | 2026-11-28 | 完成整場同步開始／結束、任意題組作答、題組導覽狀態與題目敘述呈現；通過 Django／migration／JavaScript／OpenSpec 驗證，並以真實 Google Sheets 完成動態匯入、寫回 round-trip、教師與兩組學生端到端驗收；紀錄見 [優化活動流程 Google Sheets 驗收](acceptance%20records/%E9%A9%97%E6%94%B6%E7%B4%80%E9%8C%84-%E5%84%AA%E5%8C%96%E6%B4%BB%E5%8B%95%E6%B5%81%E7%A8%8B-Google-Sheets-2026-11-28.zh-TW.md) |
+| `add-scoring-leaderboards` 規劃、實作與封存 | 2026-11-29 | 完成單題／題組積分資格、答對者計分順位、答錯保留速度順位、並列 3／3／1 規則、題目與活動總積分排行榜、題號切換、正確性標示及計分 tooltip；修正輪詢後排行榜跳回第一題與各題排行榜未依積分排序；通過 63 項 Django 測試、JavaScript 語法檢查與 OpenSpec 驗證，主規格已同步，change 已封存至 `openspec/changes/archive/2026-11-29-add-scoring-leaderboards/` |
 
-成員分工與後續 change 的負責人尚未指定；不在此虛構貢獻。積分排行榜、學習分析及 CSV 等仍可另開 change，先對齊共同行為，再以各自分支與 PR 合作。
+成員分工與後續 change 的負責人尚未指定；不在此虛構貢獻。學習分析及 CSV 等仍可另開 change，先對齊共同行為，再以各自分支與 PR 合作。
